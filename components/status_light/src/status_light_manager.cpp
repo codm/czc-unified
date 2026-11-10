@@ -227,24 +227,19 @@ void StatusLightManager::eventHandler(void* arg, esp_event_base_t, int32_t event
     constexpr uint32_t LOCK_FLAG_BIT {1u << 31};
     uint32_t states {self->currentState.load()};
     bool isLocked {(states & LOCK_FLAG_BIT) != 0};
-    ESP_LOGI(TAG, "Event handler: state %d, value %s, locked %s", static_cast<int>(changingState),
-             event_data ? (*static_cast<bool*>(event_data) ? "set" : "clear") : "set",
-             isLocked ? "yes" : "no");
+
     if (changingState == LedState::LEDS_TOGGLE) {
         states ^= LOCK_FLAG_BIT; // Schaltet Bit 31 von 0 auf 1 oder von 1 auf 0 um
         self->currentState.store(states);
         return;
     }
-    ESP_LOGI(TAG, "1");
     const bool changeValue {event_data ? *static_cast<bool*>(event_data) : true};  
     if (isLocked && changeValue == true) {
         return; 
     }
-    ESP_LOGI(TAG, "2");
     if (changingState >= LedState::ELEMENT_COUNT) 
         return; 
     
-    ESP_LOGI(TAG, "3");
     constexpr uint32_t OPERATING_MODES_MASK {(1u << OPERATING_MODES_COUNT) - 1};
     const uint32_t stateBit {1u << static_cast<uint32_t>(changingState)};
 
@@ -262,7 +257,6 @@ void StatusLightManager::eventHandler(void* arg, esp_event_base_t, int32_t event
     }
 
     self->currentState.store(states);
-    ESP_LOGI(TAG, "4");
 }
 
 void StatusLightManager::timerCallback(void* arg)
