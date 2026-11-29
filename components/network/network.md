@@ -514,13 +514,3 @@ The build blockers found in the first analysis are resolved: interface names uni
 10. **Destruction order.** If the NSM is destroyed before the links, their handlers post into a deleted queue. In the firmware all objects are static; for host tests this matters.
 11. **`release()` ignores errors from `applyMode()`**, e.g. when switching APSTA → STA. This is now logged but not handled.
 
-## Open items
-
-- **Captive portal DNS** (high priority, see Android finding): DNS server answering every query with `192.168.4.1`, plus redirects for the OS connectivity checks (`/generate_204`, `/hotspot-detect.html`, …). Does not belong in `SoftApLink`, but in the web server or a separate class.
-- **Migrating creds from the old NSM** for devices in the field: read the old creds from namespace `wifi_cfg` (keys `ssid`, `password`), store them in the new store, set verified = 1.
-- **Port the web server to C++**; it gets `INetworkStatus`, `INetworkConfig` and `IWifiScan` directly, and `main/net_web_bridge.*` plus `network_config.h` go away.
-- **Remove `network_config.h` fields** that are no longer supported (static IP) together with the frontend fields.
-- **Host tests for the NSM:** put `esp_timer`/FreeRTOS behind an `ITimerService` and call `dispatch()` directly.
-- **Factory reset:** `NvsConfigStore::clear()` has no trigger yet (e.g. long button press).
-
-Done: wiring in the composition root (`main.cpp`), state notifications via `NSM_EVENT`, temporary web server bridge.
