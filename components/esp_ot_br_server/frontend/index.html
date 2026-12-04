@@ -7,9 +7,10 @@
   <title>CZC Thread Border Router</title>
   <link href="/favicon.ico" rel="icon">
   <link href="/static/style.css" type="text/css" rel="stylesheet">
-  <script src="https://code.jquery.com/jquery-1.10.2.min.js"></script>
-  <script src="/static/restful.js" defer="true"></script>
-  <script src="https://d3js.org/d3.v3.min.js"></script>
+  <script defer src="https://code.jquery.com/jquery-1.10.2.min.js"></script>
+  <script defer src="https://d3js.org/d3.v3.min.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
+
 </head>
 
 <body>
@@ -76,13 +77,13 @@
       </span>
     </div>
 
-    <button type="button" class="sidebar-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.app-body').classList.toggle('sidebar-open')">
+    <button type="button" class="sidebar-toggle" aria-label="Toggle navigation" data-action="toggleSidebar">
       <svg class="icon-stroke"><use href="#icon-menu"/></svg>
     </button>
   </header>
 
   <div class="app-body">
-    <div class="sidebar-backdrop" onclick="document.querySelector('.app-body').classList.remove('sidebar-open')"></div>
+    <div class="sidebar-backdrop" data-action="closeSidebar"></div>
     <nav class="app-sidebar">
       <ul class="sidebar-nav" id="sidebar-nav"></ul>
       <div class="sidebar-footer">
@@ -165,17 +166,17 @@
               <tbody id="available_networks_body">
                 <tr>
                   <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-                  <td><button class="btn-sm" onclick="frontend_show_join_network_window(this)">Join</button></td>
+                  <td><button class="btn-sm" data-action="frontend_show_join_network_window" data-action-args='["$element"]'>Join</button></td>
                 </tr>
               </tbody>
             </table>
             <div id="join_window" class="dialog">
               <div class="dialog-content">
                 <h2>Join Information</h2>
-                <form id="join_network_table" onsubmit="return false">
+                <form id="join_network_table">
                   <div>
                     <label for="credentialType">Credential Type:</label>
-                    <select id="credentialType" name="credentialType" onclick="frontend_join_type_select(this)">
+                    <select id="credentialType" name="credentialType" data-action="frontend_join_type_select" data-action-args='["$element"]'>
                       <option value="networkKeyType">Network Key</option>
                       <option value="pskdType">Thread PSKD</option>
                     </select>
@@ -196,15 +197,15 @@
                     <label for="defaultRoute">Default Route:</label>
                     <input type="checkbox" name="defaultRoute" checked>
                   </div>
-                  <button type="submit" class="btn-dialog-confirm" onclick="frontend_submit_join_network(this)">Submit</button>
-                  <button type="submit" class="btn-dialog-cancel" onclick="frontend_cancel_join_network(this)">Cancel</button>
+                  <button type="submit" class="btn-dialog-confirm" data-action="frontend_submit_join_network" data-action-args='["$element"]'>Submit</button>
+                  <button type="submit" class="btn-dialog-cancel" data-action="frontend_cancel_join_network" data-action-args='["$element"]'>Cancel</button>
                   <br/><br/>
                 </form>
               </div>
             </div>
           </div>
           <div style="text-align:right; margin-top:12px;">
-            <button class="btn-sm" onclick="http_server_scan_thread_network()">SCAN</button>
+            <button class="btn-sm" data-action="http_server_scan_thread_network">SCAN</button>
           </div>
         </div>
       </section>
@@ -271,11 +272,11 @@
                   </div>
                 </div>
                 <div class="row" style="float: right;">
-                  <a id="form-more-tip" onclick="frontend_click_for_more_form_param()">for more &#x21B5;</a>
+                  <a id="form-more-tip" data-action="frontend_click_for_more_form_param">for more &#x21B5;</a>
                 </div>
                 <div class="row">
                   <div class="col-md-2">
-                    <button type="button" class="btn btn-primary" onclick="http_server_upload_form_network_table()">Form Network</button>
+                    <button type="button" class="btn btn-primary" data-action="http_server_upload_form_network_table">Form Network</button>
                   </div>
                 </div>
               </form>
@@ -314,10 +315,10 @@
                 </div>
                 <div class="row">
                   <div class="col-md-1">
-                    <button type="button" class="btn btn-primary" onclick="http_server_add_prefix_to_thread_network()">Add</button>
+                    <button type="button" class="btn btn-primary" data-action="http_server_add_prefix_to_thread_network">Add</button>
                   </div>
                   <div class="col-md-1">
-                    <button type="button" class="btn btn-primary" onclick="http_server_delete_prefix_from_thread_network()">Delete</button>
+                    <button type="button" class="btn btn-primary" data-action="http_server_delete_prefix_from_thread_network">Delete</button>
                   </div>
                 </div>
               </form>
@@ -329,12 +330,12 @@
       <section id="Status" class="page-section hidden" data-modes="thread" data-nav-label="Status" data-nav-icon="icon-status">
         <div class="container">
           <div class="section-header default-margin">
-            <h2>Thread Network <span class="text-primary" onclick="http_server_get_thread_network_properties()">Status</span></h2>
+            <h2>Thread Network <span class="text-primary" data-action="http_server_get_thread_network_properties">Status</span></h2>
             <p>The status of the ESP-OpenThread network, including IPv6, network, OpenThread, RCP, WPAN, and other components.</p>
           </div>
           <div class="row g-4 g-lg-5">
             <ul class="nav nav-pills mb-3 col-md-12">
-              <li><a class="nav-link active" data-bs-toggle="pill" id="link_0" onclick="http_server_get_thread_network_properties()">OverView</a></li>
+              <li><a class="nav-link active" data-bs-toggle="pill" id="link_0" data-action="http_server_get_thread_network_properties">OverView</a></li>
               <li><a class="nav-link" data-bs-toggle="pill" id="link_1">IPv6</a></li>
               <li><a class="nav-link" data-bs-toggle="pill" id="link_2">Network</a></li>
               <li><a class="nav-link" data-bs-toggle="pill" id="link_3">OpenThread</a></li>
@@ -478,7 +479,7 @@
               </div>
               <div class="col-md-3">
                 <button id="btn_topology" type="submit" value="Running"
-                  onclick="http_server_build_thread_network_topology(this)">Start Topology</button>
+                  data-action="http_server_build_thread_network_topology" data-action-args='["$element"]'>Start Topology</button>
               </div>
             </div>
             <hr/>
@@ -528,8 +529,8 @@
           <div class="content-panel">
             <div class="form-card">
               <div class="btn-row">
-                <button class="tab-btn" id="zb-btn-usb" onclick="setZigbeeTransport(1)">USB / UART</button>
-                <button class="tab-btn" id="zb-btn-net" onclick="setZigbeeTransport(2)">Network / TCP</button>
+                <button class="tab-btn" id="zb-btn-usb" data-action="setZigbeeTransport" data-action-args='[1]'>USB / UART</button>
+                <button class="tab-btn" id="zb-btn-net" data-action="setZigbeeTransport" data-action-args='[2]'>Network / TCP</button>
               </div>
               <div id="zb-transport-status"></div>
             </div>
@@ -553,7 +554,7 @@
                   <p class="card-title">Ethernet</p>
                   <form id="eth-config-form">
                     <div class="check-row">
-                      <input type="checkbox" id="eth-dhcp" name="dhcp" checked onchange="toggleStaticIpFields('eth')">
+                      <input type="checkbox" id="eth-dhcp" name="dhcp" checked data-action="toggleStaticIpFields" data-action-event="change" data-action-args='["eth"]'>
                       <label for="eth-dhcp" class="checkbox-label">Use DHCP</label>
                     </div>
                     <div id="eth-static-fields">
@@ -567,7 +568,7 @@
                       <input name="dns_secondary" type="text" class="form-control" placeholder="8.8.4.4" disabled>
                     </div>
                     <div class="form-actions">
-                      <button type="button" class="btn btn-primary" onclick="saveNetworkConfig('ethernet')">Save</button>
+                      <button type="button" class="btn btn-primary" data-action="saveNetworkConfig" data-action-args='["ethernet"]'>Save</button>
                     </div>
                   </form>
                 </div>
@@ -578,7 +579,7 @@
                   <form id="wifi-config-form">
                     <div class="scan-row">
                       <p class="field-label" style="margin:0;">SSID</p>
-                      <button type="button" class="btn-sm" id="wifi-scan-btn" onclick="scanWifiNetworks()">SCAN</button>
+                      <button type="button" class="btn-sm" id="wifi-scan-btn" data-action="scanWifiNetworks">SCAN</button>
                     </div>
                     <p class="scan-status" id="wifi-scan-status"></p>
                     <div class="scan-results" id="wifi-scan-results"></div>
@@ -586,7 +587,7 @@
                     <p class="field-label">Password</p>
                     <input name="password" type="password" class="form-control" placeholder="Password">
                     <div class="check-row">
-                      <input type="checkbox" id="wifi-dhcp" name="dhcp" checked onchange="toggleStaticIpFields('wifi')">
+                      <input type="checkbox" id="wifi-dhcp" name="dhcp" checked data-action="toggleStaticIpFields" data-action-event="change" data-action-args='["wifi"]'>
                       <label for="wifi-dhcp" class="checkbox-label">Use DHCP</label>
                     </div>
                     <div id="wifi-static-fields">
@@ -600,7 +601,7 @@
                       <input name="dns_secondary" type="text" class="form-control" placeholder="8.8.4.4" disabled>
                     </div>
                     <div class="form-actions">
-                      <button type="button" class="btn btn-primary" onclick="saveNetworkConfig('wifi')">Save</button>
+                      <button type="button" class="btn btn-primary" data-action="saveNetworkConfig" data-action-args='["wifi"]'>Save</button>
                       <span id="wifi-save-status" class="save-status"></span>
                     </div>
                   </form>
@@ -615,7 +616,7 @@
                   <p class="field-label">Hostname</p>
                   <input name="hostname" type="text" class="form-control" placeholder="codm-otbr">
                   <div class="form-actions">
-                    <button type="button" class="btn btn-primary" onclick="saveMdnsHostname()">Save</button>
+                    <button type="button" class="btn btn-primary" data-action="saveMdnsHostname">Save</button>
                   </div>
                 </form>
               </div>
@@ -642,7 +643,7 @@
                     provides Wi-Fi/Ethernet connectivity and the web interface,
                     and hosts the Thread Border Router application.
                   </p>
-                  <button type="button" class="btn btn-primary" onclick="frontend_flash_esp_button()">Show Available</button>
+                  <button type="button" class="btn btn-primary" data-action="frontend_flash_esp_button">Show Available</button>
                 </div>
                 <div class="card">
                   <h5>RCP</h5>
@@ -651,7 +652,7 @@
                     dedicated to the IEEE 802.15.4/Thread radio. It is connected
                     to the ESP32 via UART and controlled using the Spinel protocol.
                   </p>
-                  <button type="button" class="btn btn-primary" onclick="frontend_flash_rcp_button()">Show Available</button>
+                  <button type="button" class="btn btn-primary" data-action="frontend_flash_rcp_button">Show Available</button>
                 </div>
               </div>
             </div>
@@ -659,13 +660,13 @@
         </div>
         <div id="flash_window" class="dialog">
           <div class="dialog-content dialog-content--lg">
-            <button type="button" id="flash_window_close" class="dialog-close" onclick="frontend_cancel_flash()" aria-label="Close">&times;</button>
+            <button type="button" id="flash_window_close" class="dialog-close" data-action="frontend_cancel_flash" aria-label="Close">&times;</button>
             <h2 id="flash_window_title">Select Firmware</h2>
             <div class="dialog-divider"></div>
             <div id="flash_rcp_tabs" style="display:none;">
-              <button class="tab-btn active" onclick="buildThreadFirmwareList(this)">Thread</button>
-              <button class="tab-btn" onclick="buildCoordinatorFirmwareList(this)">Zigbee Coordinator</button>
-              <button class="tab-btn" onclick="buildRouterFirmwareList(this)">Zigbee Router</button>
+              <button class="tab-btn active" data-action="buildThreadFirmwareList" data-action-args='["$element"]'>Thread</button>
+              <button class="tab-btn" data-action="buildCoordinatorFirmwareList" data-action-args='["$element"]'>Zigbee Coordinator</button>
+              <button class="tab-btn" data-action="buildRouterFirmwareList" data-action-args='["$element"]'>Zigbee Router</button>
             </div>
             <template id="fw-row-tpl">
               <tr>
@@ -685,7 +686,7 @@
               </div>
             </template>
             <div id="flash_status"></div>
-            <!-- <button type="button" class="btn-dialog-cancel" onclick="frontend_cancel_flash()">Cancel</button> -->
+            <!-- <button type="button" class="btn-dialog-cancel" data-action="frontend_cancel_flash">Cancel</button> -->
           </div>
         </div>
       </section>
@@ -705,12 +706,12 @@
                 <div class="card">
                   <p class="card-title">ESP32</p>
                   <div class="btn-row">
-                    <button type="button" class="btn btn-default" onclick="esp_restart_device()">Restart Device</button>
-                    <button type="button" class="btn btn-default" onclick="esp_erase_nvs()">Factory Reset (Erase NVS)</button>
+                    <button type="button" class="btn btn-default" data-action="esp_restart_device">Restart Device</button>
+                    <button type="button" class="btn btn-default" data-action="esp_erase_nvs">Factory Reset (Erase NVS)</button>
                   </div>
                   <div class="card-subsection">
                     <p class="card-title">Log Level</p>
-                    <select id="esp-log-level-select" onchange="esp_set_log_level(this.value)">
+                    <select id="esp-log-level-select" data-action="esp_set_log_level" data-action-event="change" data-action-args='["$value"]'>
                       <option value="5">Verbose</option>
                       <option value="4">Debug</option>
                       <option value="3" selected>Info</option>
@@ -724,8 +725,8 @@
                 <div class="card">
                   <p class="card-title">RCP</p>
                   <div class="btn-row">
-                    <button type="button" class="btn btn-default" onclick="rcp_restart_device()">Restart Device</button>
-                    <button type="button" class="btn btn-default" onclick="rcp_erase_nvram()">Clear NVRAM</button>
+                    <button type="button" class="btn btn-default" data-action="rcp_restart_device">Restart Device</button>
+                    <button type="button" class="btn btn-default" data-action="rcp_erase_nvram">Clear NVRAM</button>
                   </div>
                 </div>
               </div>
@@ -740,27 +741,27 @@
                   <div class="led-row">
                     <span class="led-label">Power (green)</span>
                     <div class="tri-state" id="led-pwr">
-                      <button type="button" data-value="2" onclick="led_set_override('pwr', 2)">Off</button>
-                      <button type="button" data-value="0" onclick="led_set_override('pwr', 0)" class="active">Auto</button>
-                      <button type="button" data-value="1" onclick="led_set_override('pwr', 1)">On</button>
+                      <button type="button" data-value="2" data-action="led_set_override" data-action-args='["pwr",2]'>Off</button>
+                      <button type="button" data-value="0" data-action="led_set_override" data-action-args='["pwr",0]' class="active">Auto</button>
+                      <button type="button" data-value="1" data-action="led_set_override" data-action-args='["pwr",1]'>On</button>
                     </div>
                   </div>
 
                   <div class="led-row">
                     <span class="led-label">Mode (red)</span>
                     <div class="tri-state" id="led-mode">
-                      <button type="button" data-value="2" onclick="led_set_override('mode', 2)">Off</button>
-                      <button type="button" data-value="0" onclick="led_set_override('mode', 0)" class="active">Auto</button>
-                      <button type="button" data-value="1" onclick="led_set_override('mode', 1)">On</button>
+                      <button type="button" data-value="2" data-action="led_set_override" data-action-args='["mode",2]'>Off</button>
+                      <button type="button" data-value="0" data-action="led_set_override" data-action-args='["mode",0]' class="active">Auto</button>
+                      <button type="button" data-value="1" data-action="led_set_override" data-action-args='["mode",1]'>On</button>
                     </div>
                   </div>
 
                   <div class="led-row">
                     <span class="led-label">Zigbee (yellow)</span>
                     <div class="tri-state" id="led-rcp">
-                      <button type="button" data-value="2" onclick="led_set_override('rcp', 2)">Off</button>
-                      <button type="button" data-value="0" onclick="led_set_override('rcp', 0)" class="active">Auto</button>
-                      <button type="button" data-value="1" onclick="led_set_override('rcp', 1)">On</button>
+                      <button type="button" data-value="2" data-action="led_set_override" data-action-args='["rcp",2]'>Off</button>
+                      <button type="button" data-value="0" data-action="led_set_override" data-action-args='["rcp",0]' class="active">Auto</button>
+                      <button type="button" data-value="1" data-action="led_set_override" data-action-args='["rcp",1]'>On</button>
                     </div>
                   </div>
                 </div>
@@ -782,8 +783,8 @@
                   </div>
 
                   <div class="form-actions">
-                    <button type="button" class="btn btn-default" onclick="night_mode_save()">Save</button>
-                    <button type="button" class="btn btn-default" onclick="night_mode_clear()">Clear</button>
+                    <button type="button" class="btn btn-default" data-action="night_mode_save">Save</button>
+                    <button type="button" class="btn btn-default" data-action="night_mode_clear">Clear</button>
                   </div>
                 </div>
               </div>
@@ -802,7 +803,7 @@
           <div class="log-body">
             <p id="log_window_content">Known</p>
           </div>
-          <button type="button" class="btn-dialog-confirm" onclick="frontend_log_close(this)">Okay</button>
+          <button type="button" class="btn-dialog-confirm" data-action="frontend_log_close" data-action-args='["$element"]'>Okay</button>
         </div>
       </div>
 
@@ -814,27 +815,27 @@
             Select the operating mode. The matching RCP firmware will be flashed automatically.
           </p>
           <div class="selection-grid">
-            <div class="selection-card" id="mode-card-0" onclick="selectMode(0)">
+            <div class="selection-card" id="mode-card-0" data-action="selectMode" data-action-args='[0]'>
               <h4>Thread OTBR</h4>
               <p>OpenThread Border Router &mdash; connects your Thread mesh to IP.</p>
             </div>
-            <div class="selection-card" id="mode-card-1" onclick="selectMode(1)">
+            <div class="selection-card" id="mode-card-1" data-action="selectMode" data-action-args='[1]'>
               <h4>Zigbee Coordinator USB</h4>
               <p>Zigbee coordinator with USB serial proxy to a host application.</p>
             </div>
-            <div class="selection-card" id="mode-card-2" onclick="selectMode(2)">
+            <div class="selection-card" id="mode-card-2" data-action="selectMode" data-action-args='[2]'>
               <h4>Zigbee Coordinator Network</h4>
               <p>Zigbee coordinator with TCP network proxy to a host application.</p>
             </div>
-            <div class="selection-card" id="mode-card-3" onclick="selectMode(3)">
+            <div class="selection-card" id="mode-card-3" data-action="selectMode" data-action-args='[3]'>
               <h4>Zigbee Router</h4>
               <p>Standalone Zigbee router &mdash; RCP operates independently, ESP idles.</p>
             </div>
           </div>
           <div id="mode-confirm-bar">
             <p>Selected: <strong id="mode-confirm-name"></strong></p>
-            <button id="mode-confirm-btn" class="btn-dialog-confirm" onclick="confirmModeSelection()">Confirm &amp; Flash RCP</button>
-            <button class="btn-dialog-cancel" onclick="cancelModeSelection()">Back</button>
+            <button id="mode-confirm-btn" class="btn-dialog-confirm" data-action="confirmModeSelection">Confirm &amp; Flash RCP</button>
+            <button class="btn-dialog-cancel" data-action="cancelModeSelection">Back</button>
           </div>
         </div>
       </div>

@@ -559,12 +559,12 @@ HTTP server providing the OpenThread REST API and the web GUI. Receives three C 
 
 **Access Point setup page.** `index_html_get_handler` checks the current mode via `get_network_status()`; while the device is in Access Point mode, it serves `frontend/wifi_config.html` instead of `index.html`. That page is fully self-contained (inline `<style>`/`<script>`, no `static/restful.js`, no CDN-hosted jQuery/D3) because a client connected to the SoftAP has no internet access to fetch external resources with.
 
-**Frontend build process.** All assets under `frontend/` (`index.html`, `wifi_config.html`, `static/restful.js`, `static/style.css`) are compressed with **gzip level 9** at build time via [`gzip_frontend.py`](components/esp_ot_br_server/gzip_frontend.py), invoked from `CMakeLists.txt` both at configure time (so `EMBED_FILES` has the compressed assets available) and at build time (re-runs when a `frontend/` source file changes, tracked via the `build/frontend_gz/.stamp` file). Typical compression ratio is ~20-23% of original size.
+**Frontend build process.** All assets under `frontend/` (including nested JavaScript modules in `static/js/`) are compressed with **gzip level 9** at build time via [`gzip_frontend.py`](components/esp_ot_br_server/gzip_frontend.py), invoked from `CMakeLists.txt` both at configure time (so the SPIFFS image has the compressed assets available) and at build time (re-runs when a `frontend/` source file changes, tracked via the `build/frontend_gz/.stamp` file). The HTTP server serves JavaScript module paths with `Content-Type: application/javascript` and `Content-Encoding: gzip`.
 
 | File(s) | Mechanism | Location in flash |
 |---|---|---|
 | `favicon.ico` | `EMBED_FILES` → binary symbol | App binary (`.rodata`) |
-| `index.html`, `wifi_config.html`, `restful.js`, `style.css` (gzipped) | `spiffs_create_partition_image` | SPIFFS partition (`0x3D2000`, 184 KB) |
+| Frontend assets under `frontend/` (gzipped, preserving subdirectories) | `spiffs_create_partition_image` | SPIFFS partition (`0x3D2000`, 184 KB) |
 
 All file handlers in `esp_br_web.c` set the `Content-Encoding: gzip` response header and read with `fopen("rb")` + `httpd_resp_send_chunk` (binary-safe) rather than the string-based `httpd_resp_sendstr_chunk`, since gzip data contains null bytes that would otherwise truncate the response.
 

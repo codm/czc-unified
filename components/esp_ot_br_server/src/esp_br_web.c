@@ -1082,6 +1082,36 @@ static reqeust_url_t parse_request_url_information(const char *uri, const struct
     return ret;
 }
 
+static bool is_static_javascript_path(const char *path)
+{
+    static const char prefix[] = "/static/js/";
+    static const char extension[] = ".js";
+    const size_t prefix_length = sizeof(prefix) - 1;
+    const size_t path_length = strlen(path);
+
+    if (path_length <= prefix_length || strncmp(path, prefix, prefix_length) != 0 ||
+        strcmp(path + path_length - (sizeof(extension) - 1), extension) != 0) {
+        return false;
+    }
+
+    const char *segment = path + prefix_length;
+    while (*segment != '\0') {
+        const char *separator = strchr(segment, '/');
+        const size_t segment_length = separator ? (size_t)(separator - segment) : strlen(segment);
+        if (segment_length == 0 ||
+            (segment_length == 1 && segment[0] == '.') ||
+            (segment_length == 2 && segment[0] == '.' && segment[1] == '.')) {
+            return false;
+        }
+        if (!separator) {
+            break;
+        }
+        segment = separator + 1;
+    }
+
+    return true;
+}
+
 /**
  * @brief Verify and handle the client's default request, return corresponding file to client.
  *
@@ -1117,6 +1147,8 @@ static esp_err_t default_urls_get_handler(httpd_req_t *req)
         return index_html_get_handler(req, info.file_path);
     } else if (strcmp(info.file_name, "/static/style.css") == 0) {
         return style_css_get_handler(req, info.file_path);
+    } else if (is_static_javascript_path(info.file_name)) {
+        return script_js_get_handler(req, info.file_path);
     } else if (strcmp(info.file_name, "/static/restful.js") == 0) {
         return script_js_get_handler(req, info.file_path);
     } else if (strcmp(info.file_name, "/static/bootstrap.min.css") == 0) {

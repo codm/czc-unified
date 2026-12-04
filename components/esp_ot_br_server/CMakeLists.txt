@@ -43,7 +43,7 @@ idf_component_register(
 # Everything below is skipped in IDF's script mode (dependency analysis stops at idf_component_register)
 
 # Collect source files for build-time dependency tracking
-file(GLOB_RECURSE FRONTEND_SOURCES
+file(GLOB_RECURSE FRONTEND_SOURCES CONFIGURE_DEPENDS
     "${FRONTEND_SRC_DIR}/*.html"
     "${FRONTEND_SRC_DIR}/*.js"
     "${FRONTEND_SRC_DIR}/*.css"

@@ -1,6 +1,6 @@
 # Frontend
 
-Single-page web application served from the SPIFFS partition of the ESP32. All assets are gzip-compressed at build time and served with `Content-Encoding: gzip`.
+Single-page web application served from the SPIFFS partition of the ESP32. All assets are gzip-compressed at build time and served with `Content-Encoding: gzip`. JavaScript modules under `static/js/` are served with the `application/javascript` MIME type. After changing frontend assets, rebuild and flash the SPIFFS image as well as the application; an application-only OTA does not update the web assets. With `CONFIG_SPIFFS_OBJ_NAME_LEN=32`, keep SPIFFS-relative paths (for example, `/static/js/modules/thread.js`) within 31 characters; the setting includes the null terminator.
 
 ---
 
@@ -19,11 +19,16 @@ Single-page web application served from the SPIFFS partition of the ESP32. All a
 
 ```
 frontend/
-├── index.html              Main SPA — all sections live in one file
-├── wifi_configuration.html SoftAP captive-portal page (also embedded as fallback binary)
+├── index.html              Main SPA
+├── wifi_config.html        SoftAP captive-portal page
 └── static/
-    ├── restful.js          All frontend logic
-    └── style.css           All styles (minified single line)
+    ├── js/                 Modular frontend logic
+    │   ├── main.js
+    │   ├── core/
+    │   ├── modules/
+    │   ├── ui/
+    │   └── util/
+    └── style.css
 ```
 
 ---
