@@ -4,7 +4,8 @@ import {
   showFlashModal,
   updateFlashProgress
 } from "../ui/status.js";
-import { setHeaderNetworkBadge, setOverviewNetwork } from "../modules/network.js";
+import { getFlashFailed } from "./state.js";
+import { updateNetworkStatus } from "../modules/network.js";
 
 /*
 Hierhin gehört deine komplette EventSource-Logik:
@@ -23,7 +24,7 @@ export function initEventSource() {
     const data = JSON.parse(e.data);
     if (data.mode === 'flashing') {
       showFlashModal(data.phase);
-    } else if (document.getElementById('flash_window').dataset.failed === 'true') {
+    } else if (getFlashFailed()) {
       // Keep the failure message visible; user dismisses via the close button.
       document.getElementById('flash_window_close').style.display = '';
     } else {
@@ -44,8 +45,6 @@ export function initEventSource() {
   // network
   es.addEventListener('network_state_change', function(e) {
     const status = JSON.parse(e.data);
-
-    setHeaderNetworkBadge(status);
-    setOverviewNetwork(status);
+    updateNetworkStatus(status);
   });
 }

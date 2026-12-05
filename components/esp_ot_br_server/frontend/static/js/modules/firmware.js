@@ -327,6 +327,5 @@ function do_rcp_flash_with_url(url, mode) {
 }
 
 function frontend_cancel_flash() {
-  document.getElementById('flash_window').dataset.failed = 'false';
   hideFlashModal();
 }

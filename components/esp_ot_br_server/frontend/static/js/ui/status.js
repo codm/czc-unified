@@ -2,12 +2,18 @@
 Statusanzeigen, Netzwerk-Badges, Flash-Status
 */
 
+import {
+  getFlashFirstBoot,
+  setFlashFailed,
+  setFlashFirstBoot
+} from "../core/state.js";
+
 function _isFlashStatusActive() {
   return !!document.querySelector('#flash_status .flash-status-view');
 }
 
 export function showFlashModal(phase) {
-  document.getElementById('flash_window').dataset.failed = 'false';
+  setFlashFailed(false);
   if (!_isFlashStatusActive()) {
     const statusEl = document.getElementById('flash_status');
     const tpl = document.getElementById('flash-status-tpl').content.cloneNode(true);
@@ -24,7 +30,7 @@ export function showFlashModal(phase) {
 
 export function hideFlashModal() {
   document.getElementById('flash_window').style.display = 'none';
-  document.getElementById('flash_window').dataset.failed = 'false';
+  setFlashFailed(false);
   _resetFlashStatus();
 }
 
@@ -45,9 +51,8 @@ export function onFlashComplete(target, success, error) {
       success ? 'Flash complete!' : 'Flash failed: ' + (error || 'Unknown error');
   }
 
-  const modal = document.getElementById('mode-selection-modal');
-  if (success && modal.dataset.flashing === 'true') {
-    delete modal.dataset.flashing;
+  if (success && getFlashFirstBoot()) {
+    setFlashFirstBoot(false);
     setTimeout(function() { location.reload(); }, 1500);
     return;
   }
@@ -55,7 +60,7 @@ export function onFlashComplete(target, success, error) {
   if (success) {
     setTimeout(hideFlashModal, 2000);
   } else {
-    document.getElementById('flash_window').dataset.failed = 'true';
+    setFlashFailed(true);
     document.getElementById('flash_window_close').style.display = '';
   }
 }

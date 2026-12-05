@@ -1,4 +1,5 @@
 import { registerActions } from "../util/dom.js";
+import { openModal, closeModal } from "./modal.js";
 
 /*
 Log-Fenster, Fehlermeldungen, Erfolgsmeldungen
@@ -30,23 +31,22 @@ export function frontend_log_show(title, arg) {
   document.getElementById("log_window_title").innerText = title;
   document.getElementById("log_window_title").style.fontSize = "25px";
 
+  const content = document.getElementById("log_window_content");
+
   if (!arg.hasOwnProperty("error") || !arg.hasOwnProperty("content")) {
-    document.getElementById("log_window").style.display = "flex";
-    document.getElementById("log_window_content").innerText = "Unknown: ";
+    content.innerText = "Unknown: ";
+    openModal("log_window");
     return;
   }
-  if (arg.error == 0)
-    document.getElementById("log_window_content").style.color = "green";
-  else
-    document.getElementById("log_window_content").style.color = "red";
 
-  document.getElementById("log_window").style.display = "flex";
-  document.getElementById("log_window_content").innerText = arg.content;
-  return;
+  content.style.color = arg.error == 0 ? "green" : "red";
+  content.innerText = arg.content;
+
+  openModal("log_window");
 }
 
 function frontend_log_close() {
-  document.getElementById("log_window").style.display = "none";
+  closeModal("log_window");
 }
 
 function titleFromUrl(url) {

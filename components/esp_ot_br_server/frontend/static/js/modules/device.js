@@ -1,5 +1,10 @@
 import { apiGet, apiRequest } from "../core/api.js";
 import { MODES, numberOfModeBoxes } from "../core/config.js";
+import {
+  getDeviceMode,
+  setDeviceMode,
+  setFlashFirstBoot
+} from "../core/state.js";
 import { applySectionVisibility, buildSidebar } from "../ui/navigation.js";
 import { frontend_log_show } from "../ui/notifications.js";
 import { registerActions } from "../util/dom.js";
@@ -38,41 +43,46 @@ export async function initDevice() {
 
   try {
     const data = await apiGet('/device/mode');
+    setFlashFirstBoot(!data.device_setup);
     applyDeviceMode(data.mode);
     led_load_settings();
 
     if (!data.device_setup)
       document.getElementById('mode-selection-modal').style.display = 'flex';
   } catch {
+    setFlashFirstBoot(false);
     applyDeviceMode(0);
   }
 }
 
 function applyDeviceMode(mode)
 {
-  const currentMode = MODES[mode];
+  setDeviceMode(mode);
+  const currentMode = MODES[getDeviceMode()];
 
-  setOverviewMode(mode);
-  setHeaderModeBadge(mode);
+  setOverviewMode();
+  setHeaderModeBadge();
 
   if (currentMode.isCoordinator)
   {
-    setProxyMode(mode);
+    setProxyMode();
   }
 
   applySectionVisibility(currentMode);
   buildSidebar(currentMode);
 }
 
-function setOverviewMode(mode)
+function setOverviewMode()
 {
+  const mode = getDeviceMode();
   const ovMode = document.getElementById('ov-mode');
   if (ovMode)
     ovMode.innerText = MODES[mode].name || '—';
 }
 
-export function setHeaderModeBadge(mode)
+export function setHeaderModeBadge()
 {
+  const mode = getDeviceMode();
   const badge = document.getElementById('hdr-mode');
   if (badge)
   {
@@ -81,8 +91,9 @@ export function setHeaderModeBadge(mode)
   }
 }
 
-function setProxyMode(mode)
+function setProxyMode()
 {
+  const mode = getDeviceMode();
   const usbBtn = document.getElementById('zb-btn-usb');
     const netBtn = document.getElementById('zb-btn-net');
     if (usbBtn)
@@ -142,7 +153,7 @@ function confirmModeSelection() {
   fetchNewestRcpRelease(selectedMode).then(function(rcpUrl)
   {
     const modal = document.getElementById('mode-selection-modal');
-    modal.dataset.flashing = 'true';
+    setFlashFirstBoot(true);
     modal.style.display = 'none';
 
     apiRequest({

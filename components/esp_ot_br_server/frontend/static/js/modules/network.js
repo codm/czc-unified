@@ -1,5 +1,6 @@
 import { apiRequest } from "../core/api.js";
 import { NET_STATE } from "../core/config.js";
+import { getNetworkStatus, setNetworkStatus } from "../core/state.js";
 import { frontend_log_show } from "../ui/notifications.js";
 import { registerActions } from "../util/dom.js";
 
@@ -52,8 +53,7 @@ function networkSetupCheck() {
     dataType: 'json',
     success: function(status)
     {
-      setHeaderNetworkBadge(status);
-      setOverviewNetwork(status);
+      updateNetworkStatus(status);
     },
     error: function() {
       console.warn('Could not load network status');
@@ -72,9 +72,10 @@ function buildNetworkStatusString(network_status)
   return overViewText;
 }
 
-export function setOverviewNetwork(network_status)
+function setOverviewNetwork()
 {
-  if (!network_status)
+  const network_status = getNetworkStatus();
+  if (!network_status || typeof network_status !== 'object')
     return;
 
   const ovNet = document.getElementById('ov-net');
@@ -82,9 +83,10 @@ export function setOverviewNetwork(network_status)
     ovNet.innerText = buildNetworkStatusString(network_status);
 }
 
-export function setHeaderNetworkBadge(network_status)
+function setHeaderNetworkBadge()
 {
-  if (!network_status)
+  const network_status = getNetworkStatus();
+  if (!network_status || typeof network_status !== 'object')
     return;
 
   const badge = document.getElementById('hdr-net');
@@ -93,6 +95,13 @@ export function setHeaderNetworkBadge(network_status)
     badge.querySelector('.badge-icon use').setAttribute('href', '#' + NET_STATE[network_status.mode].icon);
     badge.querySelector('.badge-label').innerText = buildNetworkStatusString(network_status);
   }
+}
+
+export function updateNetworkStatus(status)
+{
+  setNetworkStatus(status);
+  setHeaderNetworkBadge();
+  setOverviewNetwork();
 }
 
 function loadNetworkConfig(type)

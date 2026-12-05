@@ -1,5 +1,6 @@
 import { apiRequest } from "../core/api.js";
 import { setHeaderModeBadge } from "./device.js";
+import { getDeviceMode, setDeviceMode } from "../core/state.js";
 import { registerActions } from "../util/dom.js";
 
 /*
@@ -24,7 +25,8 @@ function setZigbeeTransport(mode) {
     data: JSON.stringify({mode: mode}),
     success: function(data) {
       if (data && data.error === 0 && data.result === 'successful') {
-        setHeaderModeBadge(mode);
+        setDeviceMode(mode);
+        setHeaderModeBadge();
         document.getElementById('zb-transport-status').innerText = '';
       } else {
         document.getElementById('zb-transport-status').innerText =
@@ -33,8 +35,9 @@ function setZigbeeTransport(mode) {
     },
     error: function() {
       document.getElementById('zb-transport-status').innerText = 'Failed to switch transport';
-      document.getElementById('zb-btn-usb').classList.toggle('active', mode === 1);
-  document.getElementById('zb-btn-net').classList.toggle('active', mode === 2);
+      const currentMode = getDeviceMode();
+      document.getElementById('zb-btn-usb').classList.toggle('active', currentMode === 1);
+      document.getElementById('zb-btn-net').classList.toggle('active', currentMode === 2);
     }
   });
 }

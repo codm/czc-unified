@@ -1,6 +1,7 @@
 import { apiRequest } from "../core/api.js";
 import { frontend_log_show } from "../ui/notifications.js";
 import { registerActions, serializeFormToJson } from "../util/dom.js";
+import { openModal, closeModal } from "../ui/modal.js";
 
 /*
 Deine bisherigen Thread-Funktionen würde ich hier sammeln:
@@ -137,7 +138,7 @@ function http_server_join_thread_network(root) {
 
 function frontend_show_join_network_window(arg) {
   selectedNetworkRow = arg.closest('tr');
-  document.getElementById('join_window').style.display = 'block';
+  openModal("join_window");
 }
 
 function frontend_submit_join_network() {
@@ -153,12 +154,11 @@ function frontend_submit_join_network() {
     root.defaultRoute = 0;
 
   http_server_join_thread_network(root);
-  document.getElementById('join_window').style.display = "none"
+  closeModal("join_window");
 }
 
 function frontend_cancel_join_network() {
-  const item = document.getElementById('join_window');
-  item.style.display = "none"
+  closeModal("join_window");
   return false;
 }
 
