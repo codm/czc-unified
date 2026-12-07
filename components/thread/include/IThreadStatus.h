@@ -30,6 +30,5 @@ public:
     [[nodiscard]] virtual std::expected<Properties, otError> properties() const = 0;
     [[nodiscard]] virtual std::expected<Topology, otError>   topology() const = 0;
 };
-};
 
 #endif // ITHREADSTATUS_H_

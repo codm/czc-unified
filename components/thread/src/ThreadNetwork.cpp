@@ -1,0 +1,359 @@
+#include "ThreadNetwork.h"
+
+#include "esp_openthread.h"
+#include "openthread/border_agent.h"
+#include "openthread/dataset.h"
+#include "openthread/thread.h"
+#include "openthread/thread_ftd.h"
+#include "openthread/dataset_ftd.h"
+
+#include "OtLock.h"
+
+#include <cstring>
+#include <algorithm>
+
+namespace {
+
+otNetworkName toNetworkName(const char* name)
+{
+    otNetworkName result{};
+    std::strncpy(result.m8, name, OT_NETWORK_NAME_MAX_SIZE);
+    return result;
+}
+
+} // namespace
+
+ThreadNetwork::ThreadNetwork(const IThreadStackState &stackState)
+    : _stackState(stackState)
+{
+}
+
+/*----------------------------------------------------------------------
+                            IThreadStatus
+----------------------------------------------------------------------*/
+std::expected<otDeviceRole, otError> ThreadNetwork::role() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return otThreadGetDeviceRole(esp_openthread_get_instance());
+}
+
+std::expected<otIp6Address, otError> ThreadNetwork::rloc() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return *otThreadGetRloc(esp_openthread_get_instance());
+}
+
+std::expected<uint16_t, otError> ThreadNetwork::rloc16() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return otThreadGetRloc16(esp_openthread_get_instance());
+}
+
+std::expected<otExtAddress, otError> ThreadNetwork::extAddress() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return *otLinkGetExtendedAddress(esp_openthread_get_instance());
+}
+
+std::expected<otNetworkName, otError> ThreadNetwork::networkName() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return toNetworkName(otThreadGetNetworkName(esp_openthread_get_instance()));
+}
+
+std::expected<otLeaderData, otError> ThreadNetwork::leaderData() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    otLeaderData data;
+    otError ret = otThreadGetLeaderData(esp_openthread_get_instance(), &data);
+    if (ret != OT_ERROR_NONE) 
+        return std::unexpected(ret);
+
+    return data;
+}
+
+std::expected<uint8_t, otError> ThreadNetwork::routerCount() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    int8_t max_router_id = otThreadGetMaxRouterId(esp_openthread_get_instance());
+    otRouterInfo router_info;
+    uint8_t router_number = 0;
+    for (uint8_t i = 0; i <= max_router_id; ++i) {
+        if (otThreadGetRouterInfo(esp_openthread_get_instance(), i, &router_info) != OT_ERROR_NONE)
+            continue;
+        ++router_number;
+    }
+
+    return router_number;
+}
+
+std::expected<otExtendedPanId, otError> ThreadNetwork::extPanId() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    return *otThreadGetExtendedPanId(esp_openthread_get_instance());
+}
+
+std::expected<otBorderAgentId, otError> ThreadNetwork::borderAgentId() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    otBorderAgentId id;
+    otError err = otBorderAgentGetId(esp_openthread_get_instance(), &id);
+    if (err != OT_ERROR_NONE) 
+        return std::unexpected(err);
+
+    return id;
+}
+
+std::expected<NodeInfo, otError> ThreadNetwork::nodeInfo() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    otInstance* instance {esp_openthread_get_instance()};
+
+    NodeInfo nodeInfo = {};
+    otError ret = otThreadGetLeaderData(instance, &nodeInfo.leaderData);
+    if (ret != OT_ERROR_NONE) return std::unexpected(ret);
+
+    nodeInfo.role = otThreadGetDeviceRole(instance);
+    nodeInfo.rloc16 = otThreadGetRloc16(instance);
+    nodeInfo.extAddress = *otLinkGetExtendedAddress(instance);
+    nodeInfo.networkName = toNetworkName(otThreadGetNetworkName(instance));
+    nodeInfo.extPanId = *otThreadGetExtendedPanId(instance);
+    nodeInfo.rlocAddress = *otThreadGetRloc(instance);
+
+    uint8_t maxRouterId = otThreadGetMaxRouterId(instance);
+    otRouterInfo routerInfo;
+    nodeInfo.routerCount = 0;
+    for (uint8_t i = 0; i <= maxRouterId; ++i) {
+        if (otThreadGetRouterInfo(instance, i, &routerInfo) != OT_ERROR_NONE)
+            continue;
+        ++nodeInfo.routerCount;
+    }
+
+    return nodeInfo;
+}
+
+std::expected<Properties, otError> ThreadNetwork::properties() const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    otInstance* instance {esp_openthread_get_instance()};
+
+    Ipv6Properties ipv6Properties;
+    ipv6Properties.linkLocalAddress = *otThreadGetLinkLocalIp6Address(instance);
+    ipv6Properties.routingLocalAddress = *otThreadGetRloc(instance);
+    ipv6Properties.meshLocalAddress = *otThreadGetMeshLocalEid(instance);
+    memcpy(&ipv6Properties.meshLocalPrefix, otThreadGetMeshLocalPrefix(instance), sizeof(otIp6Prefix));
+
+    NetworkProperties networkProperties;
+    networkProperties.name = toNetworkName(otThreadGetNetworkName(instance));
+    networkProperties.panId = otLinkGetPanId(instance); 
+    networkProperties.partitionId = otThreadGetPartitionId(instance);
+    networkProperties.extPanId = *otThreadGetExtendedPanId(instance);
+    otBorderAgentGetId(instance, &networkProperties.borderAgentId);
+
+    StackProperties stackProperties;
+    stackProperties.version = otGetVersionString();
+    stackProperties.apiVersion = OPENTHREAD_API_VERSION;
+    stackProperties.role = otThreadGetDeviceRole(instance);
+    otThreadGetPskc(instance, &stackProperties.pskc);
+
+    RcpProperties rcpProperties;
+    rcpProperties.channel = otLinkGetChannel(instance);
+    otLinkGetFactoryAssignedIeeeEui64(instance, &rcpProperties.eui64); 
+    otError err = otPlatRadioGetTransmitPower(instance, &rcpProperties.txPower);
+    rcpProperties.version = otPlatRadioGetVersionString(instance);
+    if (err != OT_ERROR_NONE) return std::unexpected(err);
+
+    return (Properties){.ipv6 = ipv6Properties, .network = networkProperties, .stack = stackProperties, .rcp = rcpProperties};
+}
+
+namespace {
+constexpr uint8_t    kAllTlvTypes[]        = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 19};
+constexpr const char* kAllRoutersMulticast = "ff03::2";
+constexpr TickType_t kTopologyCollectTime  = pdMS_TO_TICKS(2000);
+}
+
+std::expected<Topology, otError> ThreadNetwork::topology() const
+{
+    // 1. Clear old results and send both requests (under the lock).
+    {
+        OtLock lock;
+        if (!_stackState.isRunning()) {
+            return std::unexpected(OT_ERROR_INVALID_STATE);
+        }
+        otInstance* instance = esp_openthread_get_instance();
+        topologyResults.clear();
+
+        otIp6Address self = *otThreadGetRloc(instance);
+        otError err = otThreadSendDiagnosticGet(instance, &self, kAllTlvTypes, sizeof(kAllTlvTypes),
+                                                &ThreadNetwork::handleDiagnosticResponse,
+                                                const_cast<ThreadNetwork*>(this));
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+
+        otIp6Address allRouters;
+        err = otIp6AddressFromString(kAllRoutersMulticast, &allRouters);
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+        err = otThreadSendDiagnosticGet(instance, &allRouters, kAllTlvTypes, sizeof(kAllTlvTypes),
+                                        &ThreadNetwork::handleDiagnosticResponse,
+                                        const_cast<ThreadNetwork*>(this));
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+    }   // lock released here
+
+    // 2. Wait WITHOUT the lock so the OT task can deliver the responses.
+    vTaskDelay(kTopologyCollectTime);
+
+    // 3. Take the results (under the lock).
+    OtLock lock;
+    Topology result = std::move(topologyResults);
+    topologyResults.clear();
+    return result;
+}
+
+void ThreadNetwork::handleDiagnosticResponse(otError error, otMessage* message,
+                                             const otMessageInfo*, void* context)
+{
+    // Runs in the OT task, which already holds the OT lock.
+    if (error != OT_ERROR_NONE) {
+        return;
+    }
+    auto* self = static_cast<ThreadNetwork*>(context);
+
+    NodeDiagnostics node{};
+    bool hasRloc16 = false;
+    otNetworkDiagIterator iterator = OT_NETWORK_DIAGNOSTIC_ITERATOR_INIT;
+    otNetworkDiagTlv tlv;
+    while (otThreadGetNextDiagnosticTlv(message, &iterator, &tlv) == OT_ERROR_NONE) {
+        if (tlv.mType == OT_NETWORK_DIAGNOSTIC_TLV_SHORT_ADDRESS) {
+            node.rloc16 = tlv.mData.mAddr16;
+            hasRloc16 = true;
+        }
+        node.tlvs.push_back(tlv);
+    }
+    if (!hasRloc16) {
+        return;   // no address → we can't place it in the topology
+    }
+
+    // The border router answers both requests: replace instead of adding twice.
+    auto existing = std::find_if(self->topologyResults.begin(), self->topologyResults.end(),
+                                 [&](const NodeDiagnostics& n) { return n.rloc16 == node.rloc16; });
+    if (existing != self->topologyResults.end()) {
+        *existing = std::move(node);
+    } else {
+        self->topologyResults.push_back(std::move(node));
+    }
+}
+
+/*----------------------------------------------------------------------
+                            IDatasetManager
+----------------------------------------------------------------------*/
+std::expected<otOperationalDatasetTlvs, otError> ThreadNetwork::getDataset(DatasetType type) const
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) 
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+
+    otInstance* instance {esp_openthread_get_instance()};
+    
+    otOperationalDatasetTlvs operationalDataset = {};
+    otError err {OT_ERROR_NONE};
+    if (type == DatasetType::Active) err = otDatasetGetActiveTlvs(instance, &operationalDataset);
+    else if (type == DatasetType::Pending) err = otDatasetGetPendingTlvs(instance, &operationalDataset);
+
+    if (err != OT_ERROR_NONE) return std::unexpected(err);
+    return operationalDataset;
+}
+
+std::expected<DatasetWriteResult, otError> ThreadNetwork::setDataset(DatasetType type,
+                                                                     const otOperationalDataset& changes)
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    otInstance* instance = esp_openthread_get_instance();
+    const bool isActive  = (type == DatasetType::Active);
+
+    // The active dataset may only be replaced while Thread is disabled.
+    if (isActive && otThreadGetDeviceRole(instance) != OT_DEVICE_ROLE_DISABLED) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+
+    // 1. Load the current dataset as the base for the update.
+    otOperationalDatasetTlvs tlvs{};
+    otError err = isActive ? otDatasetGetActiveTlvs(instance, &tlvs)
+                           : otDatasetGetPendingTlvs(instance, &tlvs);
+
+    // 2. No dataset yet: start from a freshly generated network.
+    DatasetWriteResult result = DatasetWriteResult::Updated;
+    if (err == OT_ERROR_NOT_FOUND) {
+        otOperationalDataset fresh{};
+        err = otDatasetCreateNewNetwork(instance, &fresh);
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+        otDatasetConvertToTlvs(&fresh, &tlvs);
+        result = DatasetWriteResult::Created;
+    } else if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+
+    // 3. Apply only the fields flagged in changes.mComponents.
+    err = otDatasetUpdateTlvs(&changes, &tlvs);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+
+    // 4. Store (OpenThread persists it to NVS).
+    err = isActive ? otDatasetSetActiveTlvs(instance, &tlvs)
+                   : otDatasetSetPendingTlvs(instance, &tlvs);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    return result;
+}
+
+/*----------------------------------------------------------------------
+                            INetworkFormation
+----------------------------------------------------------------------*/
+std::expected<void, otError> ThreadNetwork::form(const FormParams &params)
+{
+    return std::expected<void, otError>();
+}

@@ -18,6 +18,11 @@ enum class DatasetType : uint8_t {
     Pending,
 };
 
+enum class DatasetWriteResult : uint8_t {
+    Updated,
+    Created,
+};
+
 struct NodeInfo {
     otDeviceRole    role;
     uint8_t         routerCount;
