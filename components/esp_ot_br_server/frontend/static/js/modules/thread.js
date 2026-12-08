@@ -24,7 +24,6 @@ export function initOpenThread() {
     frontend_submit_join_network,
     frontend_cancel_join_network,
     frontend_join_type_select,
-    http_server_upload_form_network_table,
     http_server_add_prefix_to_thread_network,
     http_server_delete_prefix_from_thread_network,
     http_server_get_thread_network_properties,
@@ -35,11 +34,19 @@ export function initOpenThread() {
     ?.addEventListener('submit', function(event) {
       event.preventDefault();
     });
+
+  const networkForm = document.getElementById('network_form');
+  networkForm?.addEventListener('submit', http_server_upload_form_network_table);
+  networkForm?.addEventListener('input', function() {
+    const status = document.getElementById("form_tip");
+    if (!status.classList.contains("form-status--pending"))
+      setFormStatus("", "info");
+  });
 }
 
 function frontend_click_for_more_form_param() {
   const elem = document.getElementById("form-more-param");
-  if (elem.style.display == 'block') {
+  if (elem.style.display === 'block') {
     elem.style.display = 'none';
     document.getElementById('form-more-tip').innerHTML = "for more &#x21B5;";
   } else {
@@ -68,10 +75,7 @@ function frontend_click_copy_network_info_to_form(arg) {
   document.getElementsByName("panId")[0].value = data.panid;
   document.getElementsByName("channel")[0].value = data.channel;
 
-  const item = document.getElementById("form_tip");
-  item.style.color = "blue";
-  item.style.display = "block";
-  item.innerHTML = "Form update."
+  setFormStatus("Network details copied into the form.", "info");
 }
 
 function fill_thread_available_network_table(data) {
@@ -148,7 +152,7 @@ function frontend_submit_join_network() {
   }
   const root = serializeFormToJson(document.getElementById("join_network_table"));
   root.index = parseInt(selectedNetworkRow.cells[0].textContent, 10);
-  if (root.hasOwnProperty("defaultRoute") && root.defaultRoute == "on")
+  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
     root.defaultRoute = 1;
   else
     root.defaultRoute = 0;
@@ -163,43 +167,57 @@ function frontend_cancel_join_network() {
 }
 
 function frontend_join_type_select(data) {
-  if (data.options[data.selectedIndex].value == "network_key_type") {
+  if (data.options[data.selectedIndex].value === "network_key_type") {
     document.getElementById('join_network_key').style.display = 'block'
     document.getElementById('join_thread_pskd').style.display = 'none'
-  } else if (data.options[data.selectedIndex].value == "thread_pskd_type") {
+  } else if (data.options[data.selectedIndex].value === "thread_pskd_type") {
     document.getElementById('join_network_key').style.display = 'none'
     document.getElementById('join_thread_pskd').style.display = 'block'
   }
 }
 
-function handle_form_response_message(arg, form_id) {
-  const item = document.getElementById(form_id);
-  if (arg.hasOwnProperty("error") && !arg.error) {
-    if (arg.result == "successful") {
-      item.style.color = "green";
-      item.innerHTML = arg.message;
-    } else {
-      item.style.color = "red";
-      item.innerHTML = arg.message;
-    }
-  } else {
-    item.style.color = "red";
-    item.innerHTML = "Try against.";
-  }
+function setFormStatus(message, type) {
+  const status = document.getElementById("form_tip");
+  status.textContent = message;
+  status.className = "form-status form-status--" + type;
+  status.hidden = !message;
 }
 
-function http_server_upload_form_network_table() {
-  const item = document.getElementById("form_tip");
-  item.style.color = "green";
-  item.style.display = 'block';
+function handle_form_response_message(arg) {
+  const succeeded = Object.prototype.hasOwnProperty.call(arg, "error") &&
+    !arg.error && arg.result === "successful";
+  const message = typeof arg.message === "string" && arg.message.trim()
+    ? arg.message.trim()
+    : succeeded
+      ? "Thread network formed successfully."
+      : "Could not form the Thread network. Check the settings and try again.";
 
-  const root = serializeFormToJson(document.getElementById("network_form"));
-  if (root.hasOwnProperty("defaultRoute") && root.defaultRoute == "on")
+  setFormStatus(message, succeeded ? "success" : "error");
+}
+
+function http_server_upload_form_network_table(event) {
+  event.preventDefault();
+  const form = document.getElementById("network_form");
+  const channelInput = form.querySelector('[name="channel"]');
+
+  if (!form.reportValidity())
+    return;
+
+  const channel = channelInput.valueAsNumber;
+  if (!Number.isInteger(channel) || channel < 11 || channel > 26) {
+    setFormStatus("Enter a whole channel number from 11 to 26.", "error");
+    channelInput.focus();
+    return;
+  }
+
+  const root = serializeFormToJson(form);
+  root.channel = channel;
+  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
     root.defaultRoute = 1;
   else
     root.defaultRoute = 0;
-  if (root.hasOwnProperty("defaultRoute") && root.defaultRoute != "")
-    root.channel = parseInt(root.channel);
+
+  setFormStatus("Sending network settings…", "pending");
 
   apiRequest({
     url : '/form_network',
@@ -209,8 +227,17 @@ function http_server_upload_form_network_table() {
     dataType : "json",
     data : JSON.stringify(root),
     success : function(arg) {
-      if (arg != {})
-        handle_form_response_message(arg, "form_tip");
+      if (arg !== null &&
+        typeof arg === "object" &&
+        !Array.isArray(arg) &&
+        Object.keys(arg).length > 0) {
+        handle_form_response_message(arg);
+      } else {
+        setFormStatus("The device returned an unexpected response.", "error");
+      }
+    },
+    error: function() {
+      setFormStatus("Could not reach the device. Check the connection and try again.", "error");
     }
   })
 }
@@ -316,7 +343,7 @@ function http_server_get_thread_network_properties() {
 
 function http_server_add_prefix_to_thread_network() {
   const root = serializeFormToJson(document.getElementById("network_setting"));
-  if (root.hasOwnProperty("defaultRoute") && root.defaultRoute == "on")
+  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
     root.defaultRoute = 1;
   else
     root.defaultRoute = 0;

@@ -301,6 +301,8 @@ function pollWifiConnection(statusEl, attempts = 0)
       url: '/network/status', type: 'GET', dataType: 'json',
       success: function(status)
       {
+        updateNetworkStatus(status);
+        
         if (!NET_STATE[status.mode].isAccessPoint && status.ip)
         {
           statusEl.style.color = 'green';

@@ -219,32 +219,32 @@
           <div class="content-panel">
             <div class="form-card">
               <div class="row">
-                <div class="col-md-8"><h4>Inputing the parameter of ESP-OpenThread in Form.</h4></div>
+                <div class="col-md-8"><h4>Network parameters</h4></div>
                 <div class="col-md-4">
-                  <h4 id="form_tip" style="color: green; font-weight: 200; font-family: 'Times New Roman', Times, serif;">upload...</h4>
+                  <p id="form_tip" class="form-status" role="status" aria-live="polite" hidden></p>
                 </div>
               </div>
-              <p>note: the table which marks * must be filled.</p>
+              <p>Fields marked * are required.</p>
               <hr/>
               <form action="" enctype='application/json' method="post" id="network_form">
                 <div class="row">
                   <div class="col-md-6 form-group">
                     <p class="field-label">Network Name <span class="text-danger">*</span></p>
-                    <input name="networkName" type="text" class="form-control" value="OpenThread-0x99">
+                    <input name="networkName" type="text" class="form-control" value="OpenThread-0x99" required>
                   </div>
                   <div class="col-md-6 form-group">
                     <p class="field-label">Network Key <span class="text-danger">*</span></p>
-                    <input name="networkKey" type="text" class="form-control" value="00112233445566778899aabbccddeeff">
+                    <input name="networkKey" type="text" class="form-control" value="00112233445566778899aabbccddeeff" required>
                   </div>
                 </div>
                 <div class="row">
                   <div class="col-md-6 form-group">
                     <p class="field-label">PANID <span class="text-danger">*</span></p>
-                    <input name="panId" type="text" class="form-control" value="0x1234">
+                    <input name="panId" type="text" class="form-control" value="0x1234" required>
                   </div>
                   <div class="col-md-6 form-group">
                     <p class="field-label">Network Channel <span class="text-danger">*</span></p>
-                    <input name="channel" type="number" class="form-control" value="15">
+                    <input name="channel" type="number" class="form-control" min="11" max="26" step="1" pattern="^(1[1-9]|2[0-6])$" required>
                   </div>
                 </div>
                 <div id="form-more-param">
@@ -271,13 +271,11 @@
                     </div>
                   </div>
                 </div>
-                <div class="row" style="float: right;">
-                  <a id="form-more-tip" data-action="frontend_click_for_more_form_param">for more &#x21B5;</a>
+                <div class="form-more-row">
+                  <a id="form-more-tip" class="form-more-link" data-action="frontend_click_for_more_form_param">for more &#x21B5;</a>
                 </div>
-                <div class="row">
-                  <div class="col-md-2">
-                    <button type="button" class="btn btn-primary" data-action="http_server_upload_form_network_table">Form Network</button>
-                  </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Form Network</button>
                 </div>
               </form>
             </div>

@@ -20,9 +20,17 @@
 
 ## Todo und empfohlene Reihenfolge
 
-- [ ] **Prüfgrundlage einrichten:** ESLint für Browser-ES-Module, einheitliche Formatierung und einen kleinen Test-/Smoke-Test-Einstieg. Zuerst den Ist-Stand dokumentieren.
-- [ ] **Korrektheitsfehler beheben:** SVG-Auswahl begrenzen, Objekt-Leerprüfung korrigieren, `channel` anhand des richtigen Felds konvertieren und WLAN-Polling mit dem zentralen Netzwerkstatus synchronisieren.
 - [ ] **Dynamische Ausgabe absichern:** API- und Manifestwerte als Text darstellen; externe Firmware- und Info-URLs prüfen.
+Was du für „Dynamische Ausgabe absichern“ tun kannst
+1. API-Werte als Text einsetzen. In thread.js werden arg.message und zahlreiche Werte aus statusPackage.result noch mit innerHTML eingefügt. Verwende dafür textContent — gegebenenfalls über eine kleine Hilfsfunktion, die fehlende Werte als leeren Text behandelt. Dasselbe gilt für den dynamischen Netzwerknamen in topology.js. innerHTML sollte nur für fest definierte Markup-Vorlagen bleiben, nicht für API-Antworten.
+
+2. Manifest- und API-URLs vor Verwendung prüfen. In firmware.js stammen link und notes aus dem Manifest. notes_link landet direkt in a.href; link wird an die Flash-Funktion weitergegeben. manifest_extract_url akzeptiert zudem HTTP-Links. Prüfe jede URL mit dem URL-Parser: nur https:, keine Zugangsdaten in der URL und passende exakte Hostnamen. Für Firmware-Downloads sollte die erlaubte Host-/Pfadliste enger sein als für Info-Links. Ungültige URLs sichtbar ablehnen statt sie zu verwenden.
+
+3. Auch die Flash-API absichern. Die sichtbaren Handler in esp_br_web.c prüfen die URL zunächst nur darauf, ob sie ein String ist, und reichen sie an den Firmware-Callback weiter. Prüfe, ob dieser Callback URL und erlaubte Quelle validiert; falls nicht, gehört die Prüfung auch dorthin. Eine reine Frontend-Prüfung lässt sich umgehen, indem man die Flash-API direkt aufruft.
+
+4. Dynamisches Navigations-Markup vermeiden. navigation.js baut die Sidebar mit innerHTML aus data-*-Attributen. Diese Werte kommen derzeit aus statischem HTML, aber robuster ist es, Elemente mit createElement, textContent und geprüften href-Werten aufzubauen.
+
+
 - [ ] **Zustand und Fehlerpfade festlegen:** gültige Initialwerte und erlaubte Formen für `state.js` definieren; bei API-, Firmware- und Flash-Fehlern eine sichtbare und konsistente Meldung sicherstellen.
 - [ ] **Gezielte Regressionstests ergänzen:** insbesondere Topologie inklusive Icon-Sprite, Formularantworten, Geräte-/Netzwerkzustand und Flash-Erfolg/-Fehler testen.
 - [ ] **Große Module schrittweise aufteilen:** erst nach den Tests und mit unverändertem Verhalten; nach jedem Schnitt Tests und Lint ausführen.

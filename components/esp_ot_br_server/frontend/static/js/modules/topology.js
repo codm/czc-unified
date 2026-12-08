@@ -27,7 +27,7 @@ export function initTopology() {
 function ctrl_thread_network_topology(arg) {
   let nodeInfo = null;
   let topologyInfo = null;
-  if (arg == "Running" || arg == "Suspend") {
+  if (arg === "Running" || arg === "Suspend") {
 
     apiRequest({
       url : '/node_information',
@@ -139,7 +139,7 @@ function handle_thread_networks_topology_package(node, diag) {
       const rloc = parseInt(diagOfNode['Rloc16'], 16).toString(16);
       nodeMap[rloc] = count; // give id to every node
 
-      if (diagOfNode['RouteId'] == diagOfNode['LeaderData']['LeaderRouterId']) {
+      if (diagOfNode['RouteId'] === diagOfNode['LeaderData']['LeaderRouterId']) {
         diagOfNode['Role'] = 'Leader';
       } else {
         diagOfNode['Role'] = 'Router';
@@ -220,7 +220,7 @@ function handle_thread_networks_topology_package(node, diag) {
 
 function draw_thread_topology_graph(arg) {
   const topology = arg;
-  d3.selectAll("svg > *").remove();
+  svg.selectAll("*").remove();
   let scale = topology.graph_info.nodes.length;
   if (scale > 8) {
     scale = 8;
@@ -392,7 +392,7 @@ function draw_thread_topology_graph(arg) {
       .attr('fill', '#7e77f8')
       .style('stroke', '#484e46')
       .style('stroke-width', '1px')
-      .attr('class', function(item) { return 'Stroke'; })
+      .attr('class', function() { return 'Stroke'; })
       // Effect that node will become bigger when mouseover
       .on('mouseover',
           function(item) {

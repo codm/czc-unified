@@ -14,7 +14,7 @@ export function initNotifications() {
 
   $(document).ajaxSuccess(function(event, xhr, settings) {
     const data = xhr.responseJSON;
-    if (!data || !data.hasOwnProperty('error') || !data.message)
+    if (!data || !Object.prototype.hasOwnProperty.call(data, "error") || !data.message)
       return;
     frontend_log_show(titleFromUrl(settings.url), {error: data.error, content: data.message});
   });
@@ -33,13 +33,13 @@ export function frontend_log_show(title, arg) {
 
   const content = document.getElementById("log_window_content");
 
-  if (!arg.hasOwnProperty("error") || !arg.hasOwnProperty("content")) {
+  if (!Object.prototype.hasOwnProperty.call(arg, "error") || !Object.prototype.hasOwnProperty.call(arg, "content")) {
     content.innerText = "Unknown: ";
     openModal("log_window");
     return;
   }
 
-  content.style.color = arg.error == 0 ? "green" : "red";
+  content.style.color = arg.error === 0 ? "green" : "red";
   content.innerText = arg.content;
 
   openModal("log_window");
