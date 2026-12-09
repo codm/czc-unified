@@ -164,6 +164,11 @@ fetch_manifest_firmwares(ZB_MANIFEST_URL, 'coordinator')
 
 The `notes` field in the manifest can be a bare URL (`https://...`) or a Markdown link (`[text](url)`). `manifest_extract_url()` handles both cases.
 
+Release and manifest URLs are checked against the HTTPS host and path policies in
+`static/js/core/config.js` before fetching, displaying, or submitting them for flashing.
+Update those policies when firmware or information sources change. This frontend
+validation does not replace URL validation in the device-side flash implementation.
+
 ### Manifest format
 
 The Zigbee manifest (`ZB_MANIFEST_URL`) has this structure:

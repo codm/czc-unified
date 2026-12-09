@@ -1,5 +1,5 @@
 import { apiRequest } from "../core/api.js";
-import { registerActions } from "../util/dom.js";
+import { registerActions, setText } from "../util/dom.js";
 
 /*
 Diesen Bereich würde ich unbedingt separat halten.
@@ -64,7 +64,7 @@ function ctrl_thread_network_topology(arg) {
 
 function http_server_build_thread_network_topology() {
   ctrl_thread_network_topology("Running");
-  document.getElementById("btn_topology").innerHTML = "Reload Topology";
+  setText(document.getElementById("btn_topology"), "Reload Topology");
 }
 
 function intToHexString(num, len) {
@@ -154,12 +154,12 @@ function handle_thread_networks_topology_package(node, diag) {
     }
   }
   topology.router_number = count;
-  document.getElementById("topology_netwotkname").innerHTML =
-      nodeInfo["NetworkName"];
-  document.getElementById("topology_leader").innerHTML =
-      "0x" + nodeInfo["LeaderData"]["LeaderRouterId"].toString(16);
-  document.getElementById("topology_router_number").innerHTML =
-      count.toString();
+  setText(document.getElementById("topology_netwotkname"),
+      nodeInfo["NetworkName"]);
+  setText(document.getElementById("topology_leader"),
+      "0x" + nodeInfo["LeaderData"]["LeaderRouterId"].toString(16));
+  setText(document.getElementById("topology_router_number"),
+      count.toString());
 
   for (const diagOfNode of diagPackage) {
     if ('ChildTable' in diagOfNode) {

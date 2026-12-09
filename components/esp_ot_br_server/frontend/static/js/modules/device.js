@@ -1,5 +1,9 @@
 import { apiGet, apiRequest } from "../core/api.js";
-import { MODES, numberOfModeBoxes } from "../core/config.js";
+import {
+  FIRMWARE_FLASH_RCP_ENDPOINT,
+  MODES,
+  numberOfModeBoxes
+} from "../core/config.js";
 import {
   getDeviceMode,
   setDeviceMode,
@@ -157,7 +161,7 @@ function confirmModeSelection() {
     modal.style.display = 'none';
 
     apiRequest({
-      url: '/flash/rcp',
+      url: FIRMWARE_FLASH_RCP_ENDPOINT,
       async: true,
       type: 'POST',
       contentType: 'application/json',
@@ -166,6 +170,14 @@ function confirmModeSelection() {
         url: rcpUrl,
         type: selectedMode
       })
+    });
+  }).catch(function(error) {
+    btn.disabled = false;
+    btn.innerText = 'Confirm & Flash RCP';
+    console.error("Could not load a trusted RCP firmware URL:", error);
+    frontend_log_show("Firmware unavailable", {
+      error: 1,
+      content: "Could not load a trusted firmware download. Check the connection and firmware URL configuration."
     });
   });
 }

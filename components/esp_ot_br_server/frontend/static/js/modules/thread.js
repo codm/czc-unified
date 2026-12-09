@@ -1,6 +1,6 @@
 import { apiRequest } from "../core/api.js";
 import { frontend_log_show } from "../ui/notifications.js";
-import { registerActions, serializeFormToJson } from "../util/dom.js";
+import { registerActions, serializeFormToJson, setText } from "../util/dom.js";
 import { openModal, closeModal } from "../ui/modal.js";
 
 /*
@@ -48,10 +48,10 @@ function frontend_click_for_more_form_param() {
   const elem = document.getElementById("form-more-param");
   if (elem.style.display === 'block') {
     elem.style.display = 'none';
-    document.getElementById('form-more-tip').innerHTML = "for more &#x21B5;";
+    setText(document.getElementById('form-more-tip'), "for more &#x21B5;");
   } else {
     elem.style.display = 'block';
-    document.getElementById('form-more-tip').innerHTML = "for less &#x21B5;";
+    setText(document.getElementById('form-more-tip'), "for less &#x21B5;");
   }
 }
 
@@ -242,89 +242,45 @@ function http_server_upload_form_network_table(event) {
   })
 }
 
+const THREAD_STATUS_FIELDS = [
+  ["IPv6:LinkLocalAddress", "ipv6-link_local_address"],
+  ["IPv6:RoutingLocalAddress", "ipv6-routing_local_address"],
+  ["IPv6:MeshLocalAddress", "ipv6-mesh_local_address"],
+  ["IPv6:MeshLocalPrefix", "ipv6-mesh_local_prefix"],
+  ["Network:Name", "network-name"],
+  ["Network:PANID", "network-panid"],
+  ["Network:PartitionID", "network-partition_id"],
+  ["Network:XPANID", "network-xpanid"],
+  ["Network:BorderAgentID", "network-baid"],
+  ["OpenThread:Version", "openthread-version"],
+  ["OpenThread:Version API", "openthread-version_api"],
+  ["RCP:State", "openthread-role"],
+  ["OpenThread:PSKc", "openthread-PSKc"],
+  ["RCP:Channel", "rcp-channel"],
+  ["RCP:EUI64", "rcp-EUI64"],
+  ["RCP:TxPower", "rcp-txpower"],
+  ["RCP:Version", "rcp-version"],
+  ["WPAN service", "WPAN-service"]
+];
+
 function decode_thread_status_package(statusPackage) {
-  if (statusPackage.error)
+  if (statusPackage?.error)
     return;
 
-  document.getElementById("ipv6-link_local_address").innerHTML =
-      statusPackage.result["IPv6:LinkLocalAddress"];
-  document.getElementById("ipv6-routing_local_address").innerHTML =
-      statusPackage.result["IPv6:RoutingLocalAddress"];
-  document.getElementById("ipv6-mesh_local_address").innerHTML =
-      statusPackage.result["IPv6:MeshLocalAddress"];
-  document.getElementById("ipv6-mesh_local_prefix").innerHTML =
-      statusPackage.result["IPv6:MeshLocalPrefix"];
+  const result = statusPackage?.result;
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    console.warn("Received an invalid Thread status response");
+    return;
+  }
 
-  document.getElementById("network-name").innerHTML =
-      statusPackage.result["Network:Name"];
-  document.getElementById("network-panid").innerHTML =
-      statusPackage.result["Network:PANID"];
-  document.getElementById("network-partition_id").innerHTML =
-      statusPackage.result["Network:PartitionID"];
-  document.getElementById("network-xpanid").innerHTML =
-      statusPackage.result["Network:XPANID"];
-  document.getElementById("network-baid").innerHTML =
-      statusPackage.result["Network:BorderAgentID"];
-
-  document.getElementById("openthread-version").innerHTML =
-      statusPackage.result["OpenThread:Version"];
-  document.getElementById("openthread-version_api").innerHTML =
-      statusPackage.result["OpenThread:Version API"];
-  document.getElementById("openthread-role").innerHTML =
-      statusPackage.result["RCP:State"];
-  document.getElementById("openthread-PSKc").innerHTML =
-      statusPackage.result["OpenThread:PSKc"];
-
-  document.getElementById("rcp-channel").innerHTML =
-      statusPackage.result["RCP:Channel"];
-  document.getElementById("rcp-EUI64").innerHTML = statusPackage.result["RCP:EUI64"];
-  document.getElementById("rcp-txpower").innerHTML =
-      statusPackage.result["RCP:TxPower"];
-  document.getElementById("rcp-version").innerHTML =
-      statusPackage.result["RCP:Version"];
-
-  document.getElementById("WPAN-service").innerHTML =
-      statusPackage.result["WPAN service"];
-
-  document.getElementById("t-ipv6-link_local_address").innerHTML =
-      statusPackage.result["IPv6:LinkLocalAddress"];
-  document.getElementById("t-ipv6-routing_local_address").innerHTML =
-      statusPackage.result["IPv6:RoutingLocalAddress"];
-  document.getElementById("t-ipv6-mesh_local_address").innerHTML =
-      statusPackage.result["IPv6:MeshLocalAddress"];
-  document.getElementById("t-ipv6-mesh_local_prefix").innerHTML =
-      statusPackage.result["IPv6:MeshLocalPrefix"];
-
-  document.getElementById("t-network-name").innerHTML =
-      statusPackage.result["Network:Name"];
-  document.getElementById("t-network-panid").innerHTML =
-      statusPackage.result["Network:PANID"];
-  document.getElementById("t-network-partition_id").innerHTML =
-      statusPackage.result["Network:PartitionID"];
-  document.getElementById("t-network-xpanid").innerHTML =
-      statusPackage.result["Network:XPANID"];
-  document.getElementById("t-network-baid").innerHTML =
-      statusPackage.result["Network:BorderAgentID"];
-
-  document.getElementById("t-openthread-version").innerHTML =
-      statusPackage.result["OpenThread:Version"];
-  document.getElementById("t-openthread-version_api").innerHTML =
-      statusPackage.result["OpenThread:Version API"];
-  document.getElementById("t-openthread-role").innerHTML =
-      statusPackage.result["RCP:State"];
-  document.getElementById("t-openthread-PSKc").innerHTML =
-      statusPackage.result["OpenThread:PSKc"];
-
-  document.getElementById("t-rcp-channel").innerHTML =
-      statusPackage.result["RCP:Channel"];
-  document.getElementById("t-rcp-EUI64").innerHTML = statusPackage.result["RCP:EUI64"]
-  document.getElementById("t-rcp-txpower").innerHTML =
-      statusPackage.result["RCP:TxPower"];
-  document.getElementById("t-rcp-version").innerHTML =
-      statusPackage.result["RCP:Version"];
-
-  document.getElementById("t-WPAN-service").innerHTML =
-      statusPackage.result["WPAN service"];
+  for (const [field, id] of THREAD_STATUS_FIELDS) {
+    const value = result[field];
+    if (!setText(document.getElementById(id), value))
+       console.warn(`Thread status element not found: #${id}`);
+      
+    if (!setText(document.getElementById(`t-${id}`), value))
+       console.warn(`Thread status element not found: #t-${id}`);
+  }
 }
 
 function http_server_get_thread_network_properties() {

@@ -26,9 +26,9 @@ Was du für „Dynamische Ausgabe absichern“ tun kannst
 
 2. Manifest- und API-URLs vor Verwendung prüfen. In firmware.js stammen link und notes aus dem Manifest. notes_link landet direkt in a.href; link wird an die Flash-Funktion weitergegeben. manifest_extract_url akzeptiert zudem HTTP-Links. Prüfe jede URL mit dem URL-Parser: nur https:, keine Zugangsdaten in der URL und passende exakte Hostnamen. Für Firmware-Downloads sollte die erlaubte Host-/Pfadliste enger sein als für Info-Links. Ungültige URLs sichtbar ablehnen statt sie zu verwenden.
 
-3. Auch die Flash-API absichern. Die sichtbaren Handler in esp_br_web.c prüfen die URL zunächst nur darauf, ob sie ein String ist, und reichen sie an den Firmware-Callback weiter. Prüfe, ob dieser Callback URL und erlaubte Quelle validiert; falls nicht, gehört die Prüfung auch dorthin. Eine reine Frontend-Prüfung lässt sich umgehen, indem man die Flash-API direkt aufruft.
+3. Auch die Flash-API absichern. Die sichtbaren Handler in esp_br_web.c prüfen die URL zunächst nur darauf, ob sie ein String ist, und reichen sie an den Firmware-Callback weiter. Prüfe, ob dieser Callback URL und erlaubte Quelle validiert; falls nicht, gehört die Prüfung auch dorthin. Eine reine Frontend-Prüfung lässt sich umgehen, indem man die Flash-API direkt aufruft. (TODO für Ole und das Backend!!!)
 
-4. Dynamisches Navigations-Markup vermeiden. navigation.js baut die Sidebar mit innerHTML aus data-*-Attributen. Diese Werte kommen derzeit aus statischem HTML, aber robuster ist es, Elemente mit createElement, textContent und geprüften href-Werten aufzubauen.
+4. Dynamisches Navigations-Markup vermeiden (GERADE HIER). navigation.js baut die Sidebar mit innerHTML aus data-*-Attributen. Diese Werte kommen derzeit aus statischem HTML, aber robuster ist es, Elemente mit createElement, textContent und geprüften href-Werten aufzubauen.
 
 
 - [ ] **Zustand und Fehlerpfade festlegen:** gültige Initialwerte und erlaubte Formen für `state.js` definieren; bei API-, Firmware- und Flash-Fehlern eine sichtbare und konsistente Meldung sicherstellen.

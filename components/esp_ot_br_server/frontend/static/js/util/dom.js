@@ -59,3 +59,11 @@ function dispatchAction(event) {
     return arg;
   }));
 }
+
+export function setText(el, value) {
+  if (!el) {
+    return false;
+  }
+  el.textContent = value === null || value === undefined ? "" : String(value);
+  return true;
+}
