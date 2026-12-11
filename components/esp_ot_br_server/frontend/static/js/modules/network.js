@@ -51,6 +51,7 @@ function networkSetupCheck() {
     url: '/network/status',
     type: 'GET',
     dataType: 'json',
+    logFailure: false,
     success: function(status)
     {
       updateNetworkStatus(status);
@@ -99,7 +100,7 @@ function setHeaderNetworkBadge()
 
 export function updateNetworkStatus(status)
 {
-  setNetworkStatus(status);
+  if (!setNetworkStatus(status)) return;
   setHeaderNetworkBadge();
   setOverviewNetwork();
 }
@@ -112,6 +113,7 @@ function loadNetworkConfig(type)
     url: url,
     type: 'GET',
     dataType: 'json',
+    logFailure: false,
     success: function(cfg)
     {
       const form = document.getElementById(prefix + '-config-form');
@@ -147,6 +149,7 @@ function scanWifiNetworks()
     url: '/network/wifi/scan',
     type: 'GET',
     dataType: 'json',
+    logFailure: false,
     success: function(networks)
     {
       status.innerText = '';
@@ -237,6 +240,7 @@ function saveNetworkConfig(type)
     type: 'POST',
     contentType: 'application/json',
     dataType: 'json',
+    logFailure: false,
     data: JSON.stringify(payload),
     success: function(arg)
     {
@@ -299,6 +303,7 @@ function pollWifiConnection(statusEl, attempts = 0)
   setTimeout(function() {
     apiRequest({
       url: '/network/status', type: 'GET', dataType: 'json',
+      logFailure: false,
       success: function(status)
       {
         updateNetworkStatus(status);

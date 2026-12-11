@@ -61,7 +61,7 @@ function getTrustedFirmwareMetadata(url, label) {
   if (!trustedUrl)
     return $.Deferred().reject(new Error(`${label} URL is not allowed`)).promise();
 
-  return apiGet(trustedUrl);
+  return apiGet(trustedUrl, { logFailure: false });
 }
 
 function getTrustedFirmwareUrl(url, type, label) {
@@ -438,10 +438,9 @@ function do_esp_flash_with_url(url)
         frontend_log_show(title, log);
       }
     },
-    error: function(arg) {
+    error: function() {
       log.error = 1;
       log.content = 'Unknown error';
-      console.log(arg);
       frontend_log_show(title, log);
     }
   });
@@ -453,7 +452,8 @@ function pollUntilOnline(onReady) {
     method: 'GET',
     dataType: 'html',
     cache: false,
-    timeout: 2000
+    timeout: 2000,
+    logFailure: false
   })
     .done(function() {
       onReady();

@@ -84,3 +84,5 @@ export const FIRMWARE_INFO_ALLOWED_PATH_PREFIXES = Object.freeze({
 
 export const FIRMWARE_FLASH_ESP_ENDPOINT = '/flash/esp';
 export const FIRMWARE_FLASH_RCP_ENDPOINT = '/flash/rcp';
+
+export const SVG_NS = 'http://www.w3.org/2000/svg';

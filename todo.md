@@ -28,10 +28,16 @@ Was du für „Dynamische Ausgabe absichern“ tun kannst
 
 3. Auch die Flash-API absichern. Die sichtbaren Handler in esp_br_web.c prüfen die URL zunächst nur darauf, ob sie ein String ist, und reichen sie an den Firmware-Callback weiter. Prüfe, ob dieser Callback URL und erlaubte Quelle validiert; falls nicht, gehört die Prüfung auch dorthin. Eine reine Frontend-Prüfung lässt sich umgehen, indem man die Flash-API direkt aufruft. (TODO für Ole und das Backend!!!)
 
-4. Dynamisches Navigations-Markup vermeiden (GERADE HIER). navigation.js baut die Sidebar mit innerHTML aus data-*-Attributen. Diese Werte kommen derzeit aus statischem HTML, aber robuster ist es, Elemente mit createElement, textContent und geprüften href-Werten aufzubauen.
+4. Dynamisches Navigations-Markup vermeiden. navigation.js baut die Sidebar mit innerHTML aus data-*-Attributen. Diese Werte kommen derzeit aus statischem HTML, aber robuster ist es, Elemente mit createElement, textContent und geprüften href-Werten aufzubauen.
 
 
 - [ ] **Zustand und Fehlerpfade festlegen:** gültige Initialwerte und erlaubte Formen für `state.js` definieren; bei API-, Firmware- und Flash-Fehlern eine sichtbare und konsistente Meldung sicherstellen.
+
+
+Firmware- und Flashfehler durchgängig abdecken. Ungültige Firmware-URLs und fehlgeschlagene Firmwarelisten werden bereits sichtbar behandelt. Prüfe noch die Fehler beim Starten eines RCP-Flashs und den Fall, dass Flash-Statusereignisse ausbleiben. Die Flash-Ergebnisanzeige in status.js sollte Erfolg und Fehlschlag auch dann sichtbar anzeigen, wenn das Statusfenster noch nicht aktiv ist.
+
+Fehlerfälle gezielt testen. Mindestens: ungültiger Modus/Netzwerkstatus, Geräte-API nicht erreichbar, HTTP-Fehler, Firmwareliste nicht ladbar, abgelehnte Download-URL, Flash-Request fehlgeschlagen und Flash-Fehlerereignis. Dabei auf eine verständliche Meldung und einen weiterhin konsistenten Zustand achten.
+
 - [ ] **Gezielte Regressionstests ergänzen:** insbesondere Topologie inklusive Icon-Sprite, Formularantworten, Geräte-/Netzwerkzustand und Flash-Erfolg/-Fehler testen.
 - [ ] **Große Module schrittweise aufteilen:** erst nach den Tests und mit unverändertem Verhalten; nach jedem Schnitt Tests und Lint ausführen.
 - [ ] **ESP32-Endprüfung:** Frontend komprimieren, SPIFFS-Image und Firmware bauen, beides flashen und Thread-, Zigbee-, SoftAP-, Netzwerk- und Flash-Abläufe auf dem Gerät prüfen.

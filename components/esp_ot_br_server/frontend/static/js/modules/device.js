@@ -47,6 +47,16 @@ export async function initDevice() {
 
   try {
     const data = await apiGet('/device/mode');
+    if (!isValidDeviceModeResponse(data)) {
+      console.warn('Invalid device mode payload from /device/mode:', data);
+      setFlashFirstBoot(false);
+      applyDeviceMode(0);
+      frontend_log_show('Device Status', {
+        error: 1,
+        content: 'Received invalid device status. Showing default mode (0).'
+      });
+      return;
+    }
     setFlashFirstBoot(!data.device_setup);
     applyDeviceMode(data.mode);
     led_load_settings();
@@ -56,7 +66,22 @@ export async function initDevice() {
   } catch {
     setFlashFirstBoot(false);
     applyDeviceMode(0);
+    frontend_log_show('Device Status', {
+      error: 1,
+      content: 'Could not load the device operating mode. Showing default mode (0).'
+    });
   }
+}
+
+function isValidDeviceModeResponse(data)
+{
+  return data !== null
+    && typeof data === 'object'
+    && !Array.isArray(data)
+    && Number.isInteger(data.mode)
+    && data.mode >= 0
+    && data.mode < MODES.length
+    && typeof data.device_setup === 'boolean';
 }
 
 function applyDeviceMode(mode)

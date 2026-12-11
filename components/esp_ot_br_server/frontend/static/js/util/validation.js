@@ -69,31 +69,20 @@ export function validateNavHref(rawHref, fallbackId = "") {
     ? rawHref.trim()
     : (fallbackId ? `#${fallbackId}` : "");
 
-  if (!candidate) {
+  if (!candidate || !candidate.startsWith("#") || candidate.length === 1) {
     return null;
   }
 
-  // Hash-anchors are legit
-  if (candidate.startsWith("#")) {
-    return candidate;
+  if (/\p{Cc}/u.test(candidate)) {
+    return null;
   }
 
-  // No unicode control chars (e.g. \n)
-  if (/\p{Cc}/u.test(candidate)) {
-  return null;
-}
-
+  let targetId;
   try {
-    const parsed = new URL(candidate, window.location.origin);
-    const isHttp = parsed.protocol === "http:" || parsed.protocol === "https:";
-    const isSameOrigin = parsed.origin === window.location.origin;
-
-    if (!isHttp || !isSameOrigin) {
-      return null;
-    }
-
-    return parsed.toString();
+    targetId = decodeURIComponent(candidate.slice(1));
   } catch {
     return null;
   }
+
+  return document.getElementById(targetId) ? `#${targetId}` : null;
 }

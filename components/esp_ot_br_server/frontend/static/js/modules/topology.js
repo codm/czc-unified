@@ -36,6 +36,7 @@ function ctrl_thread_network_topology(arg) {
       type : 'GET',
       dataType : "json",
       data : "",
+      logFailure: false,
       success : function(msg) {
         nodeInfo = msg;
         if (nodeInfo !== null && topologyInfo !== null) {
@@ -51,6 +52,7 @@ function ctrl_thread_network_topology(arg) {
       type : 'GET',
       dataType : "json",
       data : "",
+      logFailure: false,
       success : function(msg) {
         topologyInfo = msg;
         if (nodeInfo !== null && topologyInfo !== null) {
