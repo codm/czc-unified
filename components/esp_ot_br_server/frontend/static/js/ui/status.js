@@ -4,8 +4,9 @@ Statusanzeigen, Netzwerk-Badges, Flash-Status
 
 import {
   getFlashFirstBoot,
-  setFlashFailed,
-  setFlashFirstBoot
+  setFlashStatus,
+  setFlashFirstBoot,
+  FLASH_STATUS
 } from "../core/state.js";
 
 function _isFlashStatusActive() {
@@ -13,7 +14,7 @@ function _isFlashStatusActive() {
 }
 
 export function showFlashModal(phase) {
-  setFlashFailed(false);
+  if (!setFlashStatus(FLASH_STATUS.RUNNING)) return;
   if (!_isFlashStatusActive()) {
     const statusEl = document.getElementById('flash_status');
     const tpl = document.getElementById('flash-status-tpl').content.cloneNode(true);
@@ -30,7 +31,7 @@ export function showFlashModal(phase) {
 
 export function hideFlashModal() {
   document.getElementById('flash_window').style.display = 'none';
-  setFlashFailed(false);
+  if (!setFlashStatus(FLASH_STATUS.STOPPED)) return;
   _resetFlashStatus();
 }
 
@@ -40,6 +41,12 @@ export function updateFlashProgress(target, phase, percent) {
   statusEl.querySelector('.flash-status-phase').textContent = _flashPhaseLabel(phase);
   statusEl.querySelector('.flash-progress-bar-fill').style.width = percent.toFixed(1) + '%';
   statusEl.querySelector('.flash-progress-label').textContent = percent.toFixed(1) + '%';
+}
+
+export function showFlashTimeout() {
+  if (!setFlashStatus(FLASH_STATUS.UNKNOWN)) return;
+  document.getElementById('flash_status').querySelector('.flash-status-phase').textContent = "Recieved no flash-status. Status unknown, please check the device-state BEFORE flashing again.";
+  document.getElementById('flash_window_close').style.display = '';
 }
 
 export function onFlashComplete(target, success, error) {
@@ -52,15 +59,17 @@ export function onFlashComplete(target, success, error) {
   }
 
   if (success && getFlashFirstBoot()) {
-    setFlashFirstBoot(false);
+    if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
+    if (!setFlashFirstBoot(false)) return;
     setTimeout(function() { location.reload(); }, 1500);
     return;
   }
 
   if (success) {
+    if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
     setTimeout(hideFlashModal, 2000);
   } else {
-    setFlashFailed(true);
+    if (!setFlashStatus(FLASH_STATUS.FAILED)) return;
     document.getElementById('flash_window_close').style.display = '';
   }
 }

@@ -7,16 +7,27 @@ Hier gehören gemeinsam genutzte Zustände hinein, beispielsweise:
 Nicht jede lokale Variable gehört hierher. Nur Zustände, die tatsächlich von mehreren Modulen benötigt werden.
 */
 
+export const FLASH_STATUS = Object.freeze({
+    STOPPED: "stopped",
+    RUNNING: "running",
+    FAILED: "failed",
+    UNKNOWN: "unknown",
+    SUCCEEDED: "succeeded"
+});
+
+const ALLOWED_FLASH_STATUSES = new Set(Object.values(FLASH_STATUS));
+
 /**
  * Class state with all relevant global states -> single source of truth
  */
 const state = {
-    deviceMode: 0,
-    networkStatus: { mode: 0, ip: "" },
+    deviceMode: 0, // 0-3
+    networkStatus: { mode: 0, ip: "" }, // mode: 0-5
     flash: {
-        failed: false,
+        status: FLASH_STATUS.STOPPED,
         firstBoot: true
     }
+
 };
 
 /**
@@ -30,8 +41,8 @@ export function getNetworkStatus() {
     return state.networkStatus;
 }
 
-export function getFlashFailed() {
-    return state.flash.failed;
+export function getFlashStatus() {
+    return state.flash.status;
 }
 
 export function getFlashFirstBoot() {
@@ -80,12 +91,16 @@ export function setNetworkStatus(status) {
     return true;
 }
 
-export function setFlashFailed(fail) {
-    if (typeof fail !== "boolean") {
-        console.warn("Invalid flash.failed (expected boolean):", fail);
+export function setFlashStatus(value) {
+    if (typeof value !== "string") {
+        console.warn("Invalid flash.status (expected string):", value);
         return false;
     }
-    state.flash.failed = fail;
+    if (!ALLOWED_FLASH_STATUSES.has(value)) {
+        console.warn("Invalid flash.status (expected one of the following { STOPPED, RUNNING, FAILED, UNKNOWN, SUCCEEDED }:", value);
+        return false;
+    }
+    state.flash.status = value;
     return true;
 }
 

@@ -34,7 +34,9 @@ Was du für „Dynamische Ausgabe absichern“ tun kannst
 - [ ] **Zustand und Fehlerpfade festlegen:** gültige Initialwerte und erlaubte Formen für `state.js` definieren; bei API-, Firmware- und Flash-Fehlern eine sichtbare und konsistente Meldung sicherstellen.
 
 
-Firmware- und Flashfehler durchgängig abdecken. Ungültige Firmware-URLs und fehlgeschlagene Firmwarelisten werden bereits sichtbar behandelt. Prüfe noch die Fehler beim Starten eines RCP-Flashs und den Fall, dass Flash-Statusereignisse ausbleiben. Die Flash-Ergebnisanzeige in status.js sollte Erfolg und Fehlschlag auch dann sichtbar anzeigen, wenn das Statusfenster noch nicht aktiv ist.
+Firmware- und Flashfehler durchgängig abdecken. Ungültige Firmware-URLs und fehlgeschlagene Firmwarelisten werden bereits sichtbar behandelt. Prüfe noch die Fehler beim Starten eines RCP-Flashs und den Fall, dass Flash-Statusereignisse ausbleiben. Die Flash-Ergebnisanzeige in status.js sollte Erfolg und Fehlschlag auch dann sichtbar anzeigen, wenn das Statusfenster noch nicht aktiv ist. (Backend aufgabe für Ole, der RCP Callback sendet status:flashing bevor der flash beginnt oder sicher ist. scheitert der Flash wird es nicht sichtbar im frontend)
+
+Handshake mit dem backend beim RCP Callback machen -> dann Umbau der Watchdog struktur
 
 Fehlerfälle gezielt testen. Mindestens: ungültiger Modus/Netzwerkstatus, Geräte-API nicht erreichbar, HTTP-Fehler, Firmwareliste nicht ladbar, abgelehnte Download-URL, Flash-Request fehlgeschlagen und Flash-Fehlerereignis. Dabei auf eine verständliche Meldung und einen weiterhin konsistenten Zustand achten.
 

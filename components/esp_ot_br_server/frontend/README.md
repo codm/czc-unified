@@ -35,15 +35,13 @@ frontend/
 
 ## App State and Device Modes
 
-`restful.js` maintains global mode state in three arrays at the top of the file:
+Shared frontend state lives in `static/js/core/state.js`. Device operating modes
+are described by `MODES` in `static/js/core/config.js` and are loaded from
+`GET /device/mode` by `initDevice()` in `static/js/modules/device.js`.
 
-```javascript
-var MODE_NAMES  = ['Thread OTBR', 'Zigbee Coordinator USB', 'Zigbee Coordinator Net', 'Zigbee Router'];
-var MODE_ICONS  = ['icon-thread',  'icon-zigbee', 'icon-zigbee', 'icon-zigbee'];
-var MODE_GROUPS = ['thread',       'zigbee',       'zigbee',      'zigbee'];
-```
-
-Mode indices map to `DeviceMode` enum values on the backend:
+Device mode and network mode are separate state values. Device mode controls
+which sections and navigation entries are visible; network mode describes the
+network connection and is displayed in the network badge.
 
 | Index | Mode |
 |---|---|
@@ -52,56 +50,84 @@ Mode indices map to `DeviceMode` enum values on the backend:
 | 2 | Zigbee Coordinator Network/TCP |
 | 3 | Zigbee Router |
 
-`applyDeviceMode(mode)` is called on every page load and after any mode change. It adds CSS classes to `<body>` which drive all conditional visibility:
+`applyDeviceMode()` in `modules/device.js` updates the overview and mode badge,
+then asks `ui/navigation.js` to update section visibility and the sidebar.
 
-| CSS class on `<body>` | When set |
+### Mode behavior to preserve during the refactor
+
+These are functional mode distinctions, independent of how the current or future
+code implements them:
+
+| Index | Display name | Group | Coordinator | Icon |
+|---|---|---|---|---|
+| 0 | Thread OTBR | `thread` | No | `icon-thread` |
+| 1 | Zigbee Coordinator USB | `zigbee` | Yes | `icon-zigbee` |
+| 2 | Zigbee Coordinator Network/TCP | `zigbee` | Yes | `icon-zigbee` |
+| 3 | Zigbee Router | `zigbee` | No | `icon-zigbee` |
+
+Thread-only sections, Zigbee sections, and coordinator-only sections must remain
+visible in the corresponding modes. The current implementation expresses this
+with `data-modes` attributes and `applySectionVisibility()` in
+`static/js/ui/navigation.js`. Earlier README text described equivalent
+visibility using `mode-thread`, `mode-zigbee`, and `mode-coordinator` classes on
+`<body>`:
+
+| Earlier body class | Modes |
 |---|---|
-| `mode-thread` | Mode 0 |
-| `mode-zigbee` | Modes 1, 2, 3 |
-| `mode-coordinator` | Modes 1, 2 |
+| `mode-thread` | 0 |
+| `mode-zigbee` | 1, 2, 3 |
+| `mode-coordinator` | 1, 2 |
 
-Sections and sidebar links use matching CSS classes to show or hide:
-
-```css
-.thread-section   { display: none; }  body.mode-thread .thread-section   { display: block; }
-.zigbee-section   { display: none; }  body.mode-zigbee .zigbee-section   { display: block; }
-.coordinator-section { display: none; } body.mode-coordinator .coordinator-section { display: block; }
-```
+Those classes are not currently used; preserve the mode-to-section behavior,
+not necessarily that older CSS mechanism.
 
 ---
 
 ## First Boot — Mode Selection Dialog
 
-On every page load, `initFirstBootCheck()` calls `GET /device/mode`. If the response contains `device_setup: false`, the device has never been configured.
+`initDevice()` requests `GET /device/mode`. When the response has
+`device_setup: false`, it opens `#mode-selection-modal`. There is no separate
+network-waiting overlay or connectivity poll in the current frontend flow.
+
+### First-boot behavior requirement from the previous README
+
+The previous README specified additional setup behavior that should not be lost
+during the refactor:
+
+1. If `device_setup` is false, show `#internet-waiting-overlay` instead of
+   immediately asking the user to choose a mode.
+2. Poll `GET /network/status` every 2 seconds until the network is connected.
+3. Hide the waiting overlay and show `#mode-selection-modal`.
+4. The mode dialog presents four cards. Selecting a card highlights it and
+   reveals the confirmation action.
+
+**Parity gap:** the current modular `initDevice()` shows
+`#mode-selection-modal` immediately when `device_setup` is false; it does not
+perform the network-waiting flow above. Keep this requirement visible when
+planning or implementing the refactor rather than treating the current behavior
+as the intended feature.
 
 ```
 GET /device/mode
     │
-    ├── device_setup: true  → normal startup, call applyDeviceMode()
+    ├── device_setup: true  → apply the current device mode
     │
-    └── device_setup: false → show #internet-waiting-overlay
-                                  │
-                                  └── poll GET /network/status every 2 s
-                                            │
-                                            └── connected: true
-                                                    │
-                                                    └── hide overlay
-                                                        show #mode-selection-modal
+    └── device_setup: false → [current code] show #mode-selection-modal
+                             [parity behavior] wait for network, then show it
 ```
 
-The mode selection modal shows four cards (one per mode). Clicking a card calls `selectMode(n)` which highlights it and shows a confirm bar at the bottom.
+After a mode is selected, `confirmModeSelection()` fetches a trusted RCP firmware
+URL. It sets the shared `flash.firstBoot` flag, hides the mode-selection dialog,
+and sends `POST /flash/rcp` with the URL and selected mode. A successful RCP flash
+causes the frontend to reload so it can initialize in the selected mode.
 
-`confirmModeSelection()` resolves the newest RCP firmware URL for the selected mode, marks the modal as flashing (`dataset.flashing = 'true'`) and hides it, then sends:
-```
-POST /flash/rcp  { "url": "<rcp_firmware.bin>", "type": n }
-```
+The previous README described marking the mode dialog with a `data-flashing`
+attribute. The current code uses the shared `flash.firstBoot` state instead; the
+behavior to preserve is that a successful first-boot RCP flash reloads the
+frontend.
 
-The RCP is flashed **live — no ESP reboot**. Progress and completion are reported via the
-SSE `device_state` / `flash_progress` / `flash_complete` events (see [SSE
-Events](../../../README.md#sse-events) in the top-level README), which drive the same
-`flash_window` modal used for manual re-flashes. `onFlashComplete()` checks the modal's
-`flashing` marker and reloads the page ~1.5s after a successful setup flash so the UI
-picks up the newly active mode.
+See [Flash dialog and event flow](#flash-dialog-and-event-flow) for how the
+separate flash-status dialog is driven during this RCP update.
 
 ---
 
@@ -127,10 +153,10 @@ Always visible:
 
 Opened by `frontend_flash_rcp_button()`. The dialog contains three tabs:
 
-| Tab | Firmware source | Mode sent on flash |
+| Tab | Firmware source | Mode currently configured in code |
 |---|---|---|
 | Thread | GitHub Releases API (`czc-ot-rcp-fw`) | 0 |
-| Zigbee Coordinator | `manifest.json` → `coordinator` key | 1 (USB) or 2 (NET) |
+| Zigbee Coordinator | `manifest.json` → `coordinator` key | 1 (USB, currently hardcoded) |
 | Zigbee Router | `manifest.json` → `router` key | 3 |
 
 ### Firmware info fetchers
@@ -189,21 +215,74 @@ The Zigbee manifest (`ZB_MANIFEST_URL`) has this structure:
 
 ### Coordinator transport toggle
 
-When the Coordinator tab is active, a sub-row appears with two buttons: **USB / UART** and **Network / TCP**. This sets `g_coordinator_mode` (1 or 2), which determines which mode is sent alongside the flash.
+**Behavior to preserve from the previous README:** the Coordinator tab exposes
+a sub-row with USB/UART and Network/TCP choices. The selected transport must be
+sent with the flash request as mode `1` (USB) or `2` (Network/TCP); the Router
+tab sends mode `3`.
+
+**Parity gap:** the current `modules/firmware.js` builds Coordinator firmware
+entries with mode `1` unconditionally. The transport selection is not currently
+wired into that flash flow, so do not treat the USB-only behavior as the
+intended feature.
+
+### Flash dialog and event flow
+
+The frontend has distinct modal roles:
+
+- `#mode-selection-modal` is the first-boot device-mode chooser.
+- `#flash_window` is the firmware picker and, for RCP updates, the flash-progress
+  dialog. Its contents are switched from the firmware list to the progress
+  template in `ui/status.js`.
+- `#log_window` is the general notification dialog. The ESP OTA flow currently
+  uses this for its start/result message; it is not the SSE progress dialog.
+
+`main.js` initializes the `EventSource` through `core/events.js`. That module
+parses events from `/events` and routes flash events to `ui/status.js`:
+
+| SSE event | Payload | Frontend behavior |
+|---|---|---|
+| `device_state` | `{"mode":"flashing"}` (optionally with `phase`) | `mode === "flashing"` opens or refreshes the progress dialog. A later normal/setup state closes and resets it unless a flash failure is being kept visible. |
+| `flash_progress` | `{"target":"rcp","phase":"downloading","percent":42.5}` | Updates the phase label and progress bar. It can also create the progress view if it is not active yet. |
+| `flash_complete` | `{"target":"rcp","success":true}` or `{"target":"rcp","success":false,"error":"..."}` | Shows completion or failure. A failed flash remains visible with its close button; a successful manual flash is closed automatically. |
+
+For an RCP flash, the flow is:
+
+1. A firmware row validates the download URL, hides the picker, and sends
+   `POST /flash/rcp` with `url` and `type`.
+2. The backend responds that the flash has started, then the RCP updater emits
+   `device_state` with mode `flashing`.
+3. The updater emits `flash_progress` while downloading and writing, then emits
+   `flash_complete` followed by a normal `device_state`.
+4. `core/events.js` routes those events to `ui/status.js`. That module manages
+   the progress template and the flash-failure state in `core/state.js`.
+
+On successful completion, a first-boot flash schedules a page reload after about
+1.5 seconds. A successful manual RCP flash schedules the dialog to close after
+about 2 seconds; the following normal device-state event may close it sooner.
+On failure, the dialog remains open until the user closes it.
+
+The current RCP updater emits progress phases `downloading` and `writing`.
+Although event payloads include `target`, the current progress UI does not use it
+to distinguish targets.
+
+**ESP OTA behaves differently:** `POST /flash/esp` starts an ESP update that
+reboots the device on success. The frontend displays the HTTP start/result
+message in `#log_window`, then polls the page until the device is reachable and
+reloads. The current `OtaUpdater` does not emit the flash SSE events, so ESP OTA
+does not show the RCP progress dialog or a live progress bar.
 
 ### Flash flow
 
 Each firmware-list row's button calls either `do_esp_flash_with_url(url)` or
 `do_rcp_flash_with_url(url, mode)`, depending on which chip the row is for.
 
-- **RCP** — sends `POST /flash/rcp { "url": "...", "type": mode }` and hides the picker.
-  Flashing is live (no ESP reboot); the SSE-driven `flash_window` modal
-  (`device_state`/`flash_progress`/`flash_complete`) shows progress and the result, then
-  hides itself again — see [First Boot](#first-boot--mode-selection-dialog) above for the
-  same mechanism.
+- **RCP** — sends `POST /flash/rcp { "url": "...", "type": mode }`. Flashing is
+  live (no ESP reboot); the SSE-driven `#flash_window` status view shows progress
+  and the result. First-boot flashes use the same event flow.
 - **ESP** — sends `POST /flash/esp { "url": "..." }`. This *does* still reboot the device
-  (a real ESP-IDF OTA update), so on a successful response `do_esp_flash_with_url()` calls
-  `pollUntilOnline()` to wait for the device to come back, then reloads the page.
+  (a real ESP-IDF OTA update). On a successful response,
+  `do_esp_flash_with_url()` calls `pollUntilOnline()` to wait for the device to
+  come back, then reloads the page.
 
 ---
 

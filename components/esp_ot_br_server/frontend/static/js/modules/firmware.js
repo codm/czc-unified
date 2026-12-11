@@ -464,6 +464,8 @@ function pollUntilOnline(onReady) {
 }
 
 function do_rcp_flash_with_url(url, mode) {
+  const title = "Flash RCP";
+
   const trustedUrl = getTrustedFirmwareUrl(url, "download", "RCP firmware download");
   if (!trustedUrl) {
     frontend_log_show("Flash RCP", {
@@ -484,7 +486,28 @@ function do_rcp_flash_with_url(url, mode) {
     data: JSON.stringify({
       url: trustedUrl,
       type: mode
-    })
+    }),
+    success: function(arg) { // Backend handshake needed -> Implement first then move watchdog timer here
+      if (arg && arg.error) {
+        frontend_log_show(title, {
+          error: 1,
+          content: arg.message || "RCP flash failed."
+        });
+        return;
+      }
+
+      frontend_log_show(title, {
+        error: 0,
+        content: (arg && arg.message) || "RCP firmware flash started."
+      });
+    },
+    error: function(xhr, status, err) {
+      console.warn("Failed to start RCP flash:", status || err);
+      frontend_log_show(title, {
+        error: 1,
+        content: "Could not start RCP firmware flash. Check the connection and try again."
+      });
+    }
   });
 }
 
