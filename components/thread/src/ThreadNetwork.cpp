@@ -6,6 +6,9 @@
 #include "openthread/thread.h"
 #include "openthread/thread_ftd.h"
 #include "openthread/dataset_ftd.h"
+#include "openthread/border_router.h"
+#include "freertos/task.h"
+#include "esp_log.h"
 
 #include "OtLock.h"
 
@@ -13,7 +16,8 @@
 #include <algorithm>
 
 namespace {
-
+constexpr const char* TAG = "ThreadNetwork";
+    
 otNetworkName toNetworkName(const char* name)
 {
     otNetworkName result{};
@@ -24,8 +28,13 @@ otNetworkName toNetworkName(const char* name)
 } // namespace
 
 ThreadNetwork::ThreadNetwork(const IThreadStackState &stackState)
-    : _stackState(stackState)
+    : _stackState(stackState), _joinDone(xSemaphoreCreateBinary())
 {
+}
+
+ThreadNetwork::~ThreadNetwork()
+{
+    vSemaphoreDelete(_joinDone);
 }
 
 /*----------------------------------------------------------------------
@@ -355,5 +364,196 @@ std::expected<DatasetWriteResult, otError> ThreadNetwork::setDataset(DatasetType
 ----------------------------------------------------------------------*/
 std::expected<void, otError> ThreadNetwork::form(const FormParams &params)
 {
-    return std::expected<void, otError>();
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    otInstance* instance = esp_openthread_get_instance();
+    otOperationalDataset dataset;
+    
+    otError ret = OT_ERROR_FAILED;
+    ret = otThreadSetEnabled(instance, false);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to stop Thread");
+        return std::unexpected(ret);
+    }
+    ESP_LOGI(TAG, "thread stop");
+
+    ret = otIp6SetEnabled(instance, false);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to execute config down");
+        return std::unexpected(ret);
+    }
+    ESP_LOGI(TAG, "ifconfig down");
+
+    ret = otDatasetCreateNewNetwork(instance, &dataset);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to create new network");
+        return std::unexpected(ret);
+    }
+    dataset.mNetworkName = params.networkName;
+    dataset.mNetworkKey = params.networkKey;
+    dataset.mChannel = params.channel;
+    dataset.mExtendedPanId = params.extPanId;
+    dataset.mPanId = params.panId;
+    ESP_LOGI(TAG, "dataset init new");
+
+    ret = otDatasetSetActive(instance, &dataset);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGW(TAG, "Failed to set active dataset");
+        return std::unexpected(ret);
+    }
+    ESP_LOGI(TAG, "dataset submit active");
+    
+    ret = otIp6SetEnabled(instance, true);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGW(TAG, "Failed to execute ifconfig up");
+        return std::unexpected(ret);
+    }
+    ESP_LOGI(TAG, "ifconfig up");
+    
+    ret = otThreadSetEnabled(instance, true);
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGW(TAG, "Failed to start thread");
+        return std::unexpected(ret);
+    }
+    ESP_LOGI(TAG, "thread start");
+    return {};
+}
+
+namespace {
+constexpr const char* kVendorName      = "codm";
+constexpr const char* kVendorModel     = "czc";
+constexpr const char* kVendorSwVersion = "1.0.0";
+constexpr TickType_t  kJoinTimeout     = pdMS_TO_TICKS(15000);
+}
+
+std::expected<void, otError> ThreadNetwork::applyNetworkKey(const JoinWithNetworkKey& credential)
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    otInstance* instance = esp_openthread_get_instance();
+
+    otError err = otIp6SetEnabled(instance, false);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+
+    otOperationalDataset dataset{};
+    err = otDatasetCreateNewNetwork(instance, &dataset);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    dataset.mChannel    = credential.channel;
+    dataset.mPanId      = credential.panId;
+    dataset.mNetworkKey = credential.networkKey;
+
+    err = otDatasetSetActive(instance, &dataset);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+
+    err = otIp6SetEnabled(instance, true);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    return {};
+}
+
+std::expected<void, otError> ThreadNetwork::runJoiner(const JoinWithPskd& credential)
+{
+    xSemaphoreTake(_joinDone, 0);   // drop a stale signal from an earlier timed-out join
+
+    {
+        OtLock lock;
+        if (!_stackState.isRunning()) {
+            return std::unexpected(OT_ERROR_INVALID_STATE);
+        }
+        otInstance* instance = esp_openthread_get_instance();
+
+        otError err = otIp6SetEnabled(instance, false);
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+        err = otIp6SetEnabled(instance, true);
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+
+        _joinResult = OT_ERROR_GENERIC;
+        err = otJoinerStart(instance, credential.pskd.c_str(), nullptr, kVendorName, kVendorModel,
+                            kVendorSwVersion, nullptr, &ThreadNetwork::handleJoinResult, this);
+        if (err != OT_ERROR_NONE) {
+            return std::unexpected(err);
+        }
+    }   // lock released: the OT task can now run the joiner and call handleJoinResult
+
+    if (xSemaphoreTake(_joinDone, kJoinTimeout) != pdTRUE) {
+        OtLock lock;
+        otJoinerStop(esp_openthread_get_instance());
+        return std::unexpected(OT_ERROR_RESPONSE_TIMEOUT);
+    }
+
+    OtLock lock;
+    if (_joinResult != OT_ERROR_NONE) {
+        return std::unexpected(_joinResult);
+    }
+    return {};
+}
+
+void ThreadNetwork::handleJoinResult(otError error, void* context)
+{
+    // Runs in the OT task, which already holds the OT lock.
+    auto* self = static_cast<ThreadNetwork*>(context);
+    self->_joinResult = error;
+    xSemaphoreGive(self->_joinDone);
+}
+
+std::expected<void, otError> ThreadNetwork::startThreadWithPrefix(const PrefixConfig& prefix)
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    otInstance* instance = esp_openthread_get_instance();
+
+    otError err = otThreadSetEnabled(instance, true);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+
+    otBorderRouterConfig config{};
+    config.mPrefix       = prefix.prefix;
+    config.mPreference   = OT_ROUTE_PREFERENCE_MED;
+    config.mPreferred    = true;
+    config.mSlaac        = true;
+    config.mStable       = true;
+    config.mOnMesh       = true;
+    config.mDefaultRoute = prefix.defaultRoute;
+
+    err = otBorderRouterAddOnMeshPrefix(instance, &config);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    err = otBorderRouterRegister(instance);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    return {};
+}
+
+std::expected<void, otError> ThreadNetwork::join(const JoinParams& params)
+{
+    std::expected<void, otError> credentialResult;
+    if (const auto* key = std::get_if<JoinWithNetworkKey>(&params.credential)) {
+        credentialResult = applyNetworkKey(*key);
+    } else {
+        credentialResult = runJoiner(std::get<JoinWithPskd>(params.credential));
+    }
+    if (!credentialResult) {
+        return credentialResult;
+    }
+    return startThreadWithPrefix(params.prefix);
 }

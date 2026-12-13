@@ -1,6 +1,8 @@
 #ifndef THREADNETWORK_H_
 #define THREADNETWORK_H_
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "IDatasetManager.h"
 #include "INetworkFormation.h"
 #include "IThreadStatus.h"
@@ -18,6 +20,14 @@ private:
                                          const otMessageInfo* info, void* context);
 
     mutable Topology topologyResults;
+
+    std::expected<void, otError> applyNetworkKey(const JoinWithNetworkKey& credential);
+    std::expected<void, otError> runJoiner(const JoinWithPskd& credential);
+    std::expected<void, otError> startThreadWithPrefix(const PrefixConfig& prefix);
+    static void handleJoinResult(otError error, void* context);
+
+    SemaphoreHandle_t _joinDone{nullptr};
+    otError _joinResult{OT_ERROR_GENERIC}; // written by the OT task, guarded by the OT lock
 public:
     explicit ThreadNetwork(const IThreadStackState& stackState);
     ~ThreadNetwork() override;
