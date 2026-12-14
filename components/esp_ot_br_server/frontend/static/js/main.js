@@ -4,6 +4,7 @@ import { initFirmware } from "./modules/firmware.js";
 import { initZigbee } from "./modules/zigbee.js";
 import { initOpenThread } from "./modules/thread.js";
 import { initTopology } from "./modules/topology.js";
+import { initFlash } from "./modules/flash.js";
 
 import { initEventSource } from "./core/events.js";
 import { initNavigation } from "./ui/navigation.js";
@@ -14,6 +15,7 @@ async function initializeFrontend() {
         initNavigation();
         initNotifications();
         initFirmware();
+        initFlash();
         initZigbee();
         initOpenThread();
         initTopology();

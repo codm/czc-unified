@@ -10,11 +10,17 @@ Hierhin gehört:
 - Koordination der USB-/Netzwerk-Umschaltung
 */
 
+// PUBLIC
+
 export function initZigbee() {
-  registerActions({ setZigbeeTransport });
+  registerActions({ setZigbeeTransport: _onSetZigbeeTransport });
 }
 
-function setZigbeeTransport(mode) {
+// PRIVATE
+
+// DOM ACTIONS
+
+function _onSetZigbeeTransport(mode) {
   document.getElementById('zb-btn-usb').classList.toggle('active', mode === 1);
   document.getElementById('zb-btn-net').classList.toggle('active', mode === 2);
   document.getElementById('zb-transport-status').innerText = 'Switching: this may take a few seconds ...';

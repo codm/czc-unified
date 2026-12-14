@@ -176,7 +176,7 @@
                 <form id="join_network_table">
                   <div>
                     <label for="credentialType">Credential Type:</label>
-                    <select id="credentialType" name="credentialType" data-action="frontend_join_type_select" data-action-args='["$element"]'>
+                    <select id="credentialType" name="credentialType" data-action="frontend_join_type_select" data-action-args='["$element"]' data-action-event="change">
                       <option value="networkKeyType">Network Key</option>
                       <option value="pskdType">Thread PSKD</option>
                     </select>
@@ -197,8 +197,8 @@
                     <label for="defaultRoute">Default Route:</label>
                     <input type="checkbox" name="defaultRoute" checked>
                   </div>
-                  <button type="submit" class="btn-dialog-confirm" data-action="frontend_submit_join_network" data-action-args='["$element"]'>Submit</button>
-                  <button type="submit" class="btn-dialog-cancel" data-action="frontend_cancel_join_network" data-action-args='["$element"]'>Cancel</button>
+                  <button type="button" class="btn-dialog-confirm" data-action="frontend_submit_join_network" data-action-args='["$element"]'>Submit</button>
+                  <button type="button" class="btn-dialog-cancel" data-action="frontend_cancel_join_network">Cancel</button>
                   <br/><br/>
                 </form>
               </div>
@@ -577,7 +577,7 @@
                   <form id="wifi-config-form">
                     <div class="scan-row">
                       <p class="field-label" style="margin:0;">SSID</p>
-                      <button type="button" class="btn-sm" id="wifi-scan-btn" data-action="scanWifiNetworks">SCAN</button>
+                      <button type="button" class="btn-sm" data-action="scanWifiNetworks">SCAN</button>
                     </div>
                     <p class="scan-status" id="wifi-scan-status"></p>
                     <div class="scan-results" id="wifi-scan-results"></div>

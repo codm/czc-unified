@@ -14,7 +14,7 @@ export function registerActions(handlers) {
     if (boundEvents.has(type))
       continue;
 
-    document.addEventListener(type, dispatchAction);
+    document.addEventListener(type, _dispatchAction);
     boundEvents.add(type);
   }
 }
@@ -36,7 +36,15 @@ export function serializeFormToJson(form) {
   return result;
 }
 
-function dispatchAction(event) {
+export function setText(el, value) {
+  if (!el) {
+    return false;
+  }
+  el.textContent = value === null || value === undefined ? "" : String(value);
+  return true;
+}
+
+function _dispatchAction(event) {
   const element = event.target.closest('[data-action]');
   if (!element || (element.dataset.actionEvent || 'click') !== event.type)
     return;
@@ -60,10 +68,4 @@ function dispatchAction(event) {
   }));
 }
 
-export function setText(el, value) {
-  if (!el) {
-    return false;
-  }
-  el.textContent = value === null || value === undefined ? "" : String(value);
-  return true;
-}
+

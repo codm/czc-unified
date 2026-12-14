@@ -50,7 +50,7 @@ network connection and is displayed in the network badge.
 | 2 | Zigbee Coordinator Network/TCP |
 | 3 | Zigbee Router |
 
-`applyDeviceMode()` in `modules/device.js` updates the overview and mode badge,
+`_applyDeviceMode()` in `modules/device.js` updates the overview and mode badge,
 then asks `ui/navigation.js` to update section visibility and the sidebar.
 
 ### Mode behavior to preserve during the refactor
@@ -319,7 +319,7 @@ All sections live in `index.html` as `<section>` elements inside the main conten
 
 ### 2. Sidebar navigation
 
-The sidebar is built automatically from the `data-nav-label` and `data-nav-icon` attributes of all visible sections. **No manual HTML changes needed** — `buildSidebar()` in `restful.js` generates the links after the device mode is fetched.
+The sidebar is built automatically from the `data-nav-label` and `data-nav-icon` attributes of all visible sections. **No manual sidebar-link markup is needed** — `buildSidebar()` in `static/js/ui/navigation.js` generates the links after the device mode is fetched.
 
 ### 3. Visibility — data-modes values
 
@@ -334,51 +334,60 @@ Multiple values can be combined with a space: `data-modes="thread coordinator"`.
 
 ### 4. Adding a new mode
 
-To add a mode not covered above, extend `sectionVisible()` in `restful.js`:
-
-```javascript
-function sectionVisible(section, group, isCoordinator) {
-  var modes = (section.dataset.modes || 'all').split(' ');
-  return modes.some(function(m) {
-    if (m === 'all')         return true;
-    if (m === 'thread')      return group === 'thread';
-    if (m === 'zigbee')      return group === 'zigbee';
-    if (m === 'coordinator') return isCoordinator;
-    if (m === 'router')      return group === 'zigbee' && !isCoordinator; // example
-    return false;
-  });
-}
-```
-
-Then use `data-modes="router"` on the section.
+To add a mode, update `MODES` in `static/js/core/config.js` and the visibility
+rules in `isSectionVisible()` in `static/js/ui/navigation.js`. Then use the
+corresponding `data-modes` value on the section.
 
 ### 5. Add JavaScript logic
 
-Write your functions in `restful.js`. For sections that load data from the backend, use the same lazy-load pattern as the Network section if the data is only needed when the user scrolls there:
+Put feature logic in its owning module under `static/js/modules/`. Register
+handlers from that module's `init...()` function with `registerActions()` in
+`static/js/util/dom.js`, then connect controls in the HTML with `data-action`.
+Use `data-action-args` for JSON arguments; `$element` and `$value` resolve to
+the triggering element and its current value. The shared dispatcher delegates
+`click` and `change` events, including for controls added dynamically. For
+on-demand data, follow the `IntersectionObserver` pattern in
+`modules/network.js`:
 
 ```javascript
-// In the $(document).ready block at the bottom of restful.js:
-var mySection = document.getElementById('MyFeature');
-if (mySection) {
-  var loaded = false;
-  new IntersectionObserver(function(entries) {
-    if (entries[0].isIntersecting && !loaded) {
-      loaded = true;
-      loadMyFeatureData();
-    }
-  }).observe(mySection);
+// modules/my-feature.js
+import { registerActions } from '../util/dom.js';
+
+// PUBLIC
+export function initMyFeature() {
+  registerActions({ saveMyFeature: _onSaveMyFeature });
+}
+
+// PRIVATE
+// DOM ACTIONS
+function _onSaveMyFeature() {
+  // Handle the action.
 }
 ```
+
+```html
+<button data-action="saveMyFeature">Save</button>
+```
+
+Mark exported module APIs with `// PUBLIC` and internal functions with
+`// PRIVATE`. Action callbacks belong in a `// DOM ACTIONS` subsection under
+`// PRIVATE`, after the other private helpers, and use `_on...` names; keep the
+HTML action key with an explicit mapping. Other private handlers use
+`_handle...` or a name describing their internal role.
+
+`wifi_config.html` is a separate captive-portal page and loads its own
+`static/js/wifi-config.js` module. It uses `fetch` because that page does not
+load the jQuery transport used by the main application.
 
 ---
 
 ## Network Configuration
 
-The Network section loads lazily on first scroll into view (IntersectionObserver). It calls `loadNetworkConfig('wifi')` and `loadNetworkConfig('ethernet')`, which each call the respective `GET /network/wifi` or `GET /network/ethernet` endpoint and populate the form.
+The Network section loads lazily on first scroll into view (IntersectionObserver). It calls `_loadNetworkConfig('wifi')` and `_loadNetworkConfig('ethernet')`, which each call the respective `GET /network/wifi` or `GET /network/ethernet` endpoint and populate the form.
 
-DHCP/static toggle is handled by `toggleStaticIpFields(prefix)`, which enables or disables the static IP input fields.
+The `toggleStaticIpFields` action enables or disables the static IP input fields.
 
-Save buttons call `saveNetworkConfig(type)`, which sends:
+Save buttons use the `saveNetworkConfig` action, which sends:
 ```
 POST /network/wifi      { ssid, password, dhcp, ip, gateway, dns }
 POST /network/ethernet  { dhcp, ip, gateway, dns }
@@ -390,7 +399,7 @@ POST /network/ethernet  { dhcp, ip, gateway, dns }
 
 Visible only in coordinator mode (modes 1 and 2). Shows two buttons: **USB / UART** and **Network / TCP**.
 
-`applyDeviceMode()` sets the active button based on the current mode. Clicking a button calls `setZigbeeTransport(mode)`:
+`_applyDeviceMode()` sets the active button based on the current mode. Clicking a button uses the `setZigbeeTransport` action:
 
 1. Updates button active states
 2. Shows status text "Switching — device will reboot..."

@@ -21,15 +21,17 @@ pollWifiConnection()	network.js
 saveMdnsHostname()	network.js
 */
 
+// PUBLIC
+
 export function initNetwork() {
   registerActions({
-    saveNetworkConfig,
-    saveMdnsHostname,
-    scanWifiNetworks,
-    toggleStaticIpFields
+    saveNetworkConfig: _onSaveNetworkConfig,
+    saveMdnsHostname: _onSaveMdnsHostname,
+    scanWifiNetworks: _onScanWifiNetworks,
+    toggleStaticIpFields: _onToggleStaticIpFields
   });
 
-  networkSetupCheck();
+  _checkNetworkSetup();
 
   const networkSection = document.getElementById('Network');
   if (!networkSection)
@@ -39,14 +41,23 @@ export function initNetwork() {
   const observer = new IntersectionObserver(function(entries) {
     if (entries[0].isIntersecting && !loaded) {
       loaded = true;
-      loadNetworkConfig('ethernet');
-      loadNetworkConfig('wifi');
+      _loadNetworkConfig('ethernet');
+      _loadNetworkConfig('wifi');
     }
   });
   observer.observe(networkSection);
 }
 
-function networkSetupCheck() {
+export function updateNetworkStatus(status)
+{
+  if (!setNetworkStatus(status)) return;
+  _setHeaderNetworkBadge();
+  _setOverviewNetwork();
+}
+
+// PRIVATE
+
+function _checkNetworkSetup() {
   apiRequest({
     url: '/network/status',
     type: 'GET',
@@ -62,7 +73,7 @@ function networkSetupCheck() {
   });
 }
 
-function buildNetworkStatusString(network_status)
+function _buildNetworkStatusString(network_status)
 {
   let overViewText = "Unknown";
   if (network_status.ip && !NET_STATE[network_status.mode].isAccessPoint)
@@ -73,7 +84,7 @@ function buildNetworkStatusString(network_status)
   return overViewText;
 }
 
-function setOverviewNetwork()
+function _setOverviewNetwork()
 {
   const network_status = getNetworkStatus();
   if (!network_status || typeof network_status !== 'object')
@@ -81,10 +92,10 @@ function setOverviewNetwork()
 
   const ovNet = document.getElementById('ov-net');
   if (ovNet)
-    ovNet.innerText = buildNetworkStatusString(network_status);
+    ovNet.innerText = _buildNetworkStatusString(network_status);
 }
 
-function setHeaderNetworkBadge()
+function _setHeaderNetworkBadge()
 {
   const network_status = getNetworkStatus();
   if (!network_status || typeof network_status !== 'object')
@@ -94,18 +105,11 @@ function setHeaderNetworkBadge()
   if (badge)
   {
     badge.querySelector('.badge-icon use').setAttribute('href', '#' + NET_STATE[network_status.mode].icon);
-    badge.querySelector('.badge-label').innerText = buildNetworkStatusString(network_status);
+    badge.querySelector('.badge-label').innerText = _buildNetworkStatusString(network_status);
   }
 }
 
-export function updateNetworkStatus(status)
-{
-  if (!setNetworkStatus(status)) return;
-  setHeaderNetworkBadge();
-  setOverviewNetwork();
-}
-
-function loadNetworkConfig(type)
+function _loadNetworkConfig(type)
 {
   const url    = type === 'wifi' ? '/network/wifi' : '/network/ethernet';
   const prefix = type === 'wifi' ? 'wifi' : 'eth';
@@ -126,7 +130,7 @@ function loadNetworkConfig(type)
       form.querySelector('[name=dns_primary]').value    = cfg.dns_primary   || '';
       form.querySelector('[name=dns_secondary]').value  = cfg.dns_secondary || '';
       document.getElementById(prefix + '-dhcp').checked = cfg.dhcp !== false;
-      toggleStaticIpFields(prefix);
+      _onToggleStaticIpFields(prefix);
     },
     error: function()
     {
@@ -135,38 +139,7 @@ function loadNetworkConfig(type)
   });
 }
 
-function scanWifiNetworks()
-{
-  const btn     = document.getElementById('wifi-scan-btn');
-  const status  = document.getElementById('wifi-scan-status');
-  const results = document.getElementById('wifi-scan-results');
-
-  btn.disabled = true;
-  results.style.display = 'none';
-  status.innerText = 'Scanning…';
-
-  apiRequest({
-    url: '/network/wifi/scan',
-    type: 'GET',
-    dataType: 'json',
-    logFailure: false,
-    success: function(networks)
-    {
-      status.innerText = '';
-      renderWifiScanResults(networks || []);
-    },
-    error: function()
-    {
-      status.innerText = 'Scan unavailable — enter the network name manually below.';
-    },
-    complete: function()
-    {
-      btn.disabled = false;
-    }
-  });
-}
-
-function renderWifiScanResults(networks)
+function _renderWifiScanResults(networks)
 {
   const container = document.getElementById('wifi-scan-results');
   container.innerHTML = '';
@@ -206,7 +179,87 @@ function renderWifiScanResults(networks)
   container.style.display = 'block';
 }
 
-function toggleStaticIpFields(prefix)
+function _startWifiConnectionPoll()
+{
+  const statusEl = document.getElementById('wifi-save-status');
+  statusEl.style.display = 'inline';
+  statusEl.style.color   = 'darkorange';
+  statusEl.innerText     = 'Connecting…';
+  _pollWifiConnection(statusEl);
+}
+
+function _pollWifiConnection(statusEl, attempts = 0)
+{
+  if (attempts >= 20)
+  {
+    statusEl.style.color = 'red';
+    statusEl.innerText   = 'Timeout — check WiFi credentials.';
+    return;
+  }
+
+  setTimeout(function() {
+    apiRequest({
+      url: '/network/status', type: 'GET', dataType: 'json',
+      logFailure: false,
+      success: function(status)
+      {
+        updateNetworkStatus(status);
+
+        if (!NET_STATE[status.mode].isAccessPoint && status.ip)
+        {
+          statusEl.style.color = 'green';
+          statusEl.innerText   = 'Connected! Redirecting to ' + status.ip + '…';
+          setTimeout(function() { location.assign('http://' + status.ip + '/'); }, 1500);
+        }
+        else
+        {
+          statusEl.innerText = 'Connecting… (' + (attempts + 1) + ')';
+          _pollWifiConnection(statusEl, attempts + 1);
+        }
+      },
+      error: function()
+      {
+        statusEl.innerText = 'Waiting for device… (' + (attempts + 1) + ')';
+        _pollWifiConnection(statusEl, attempts + 1);
+      }
+    });
+  }, 2000);
+}
+
+// DOM ACTIONS
+
+function _onScanWifiNetworks()
+{
+  const btn     = document.getElementById('wifi-scan-btn');
+  const status  = document.getElementById('wifi-scan-status');
+  const results = document.getElementById('wifi-scan-results');
+
+  btn.disabled = true;
+  results.style.display = 'none';
+  status.innerText = 'Scanning…';
+
+  apiRequest({
+    url: '/network/wifi/scan',
+    type: 'GET',
+    dataType: 'json',
+    logFailure: false,
+    success: function(networks)
+    {
+      status.innerText = '';
+      _renderWifiScanResults(networks || []);
+    },
+    error: function()
+    {
+      status.innerText = 'Scan unavailable — enter the network name manually below.';
+    },
+    complete: function()
+    {
+      btn.disabled = false;
+    }
+  });
+}
+
+function _onToggleStaticIpFields(prefix)
 {
   const dhcp = document.getElementById(prefix + '-dhcp').checked;
   document.getElementById(prefix + '-static-fields').querySelectorAll('input').forEach(function(inp) {
@@ -214,7 +267,7 @@ function toggleStaticIpFields(prefix)
   });
 }
 
-function saveNetworkConfig(type)
+function _onSaveNetworkConfig(type)
 {
   const prefix = type === 'wifi' ? 'wifi' : 'eth';
   const url    = type === 'wifi' ? '/network/wifi' : '/network/ethernet';
@@ -245,7 +298,7 @@ function saveNetworkConfig(type)
     success: function(arg)
     {
       if (type === 'wifi' && !arg.error)
-        startWifiConnectionPoll();
+        _startWifiConnectionPoll();
     },
     error: function(jqXHR)
     {
@@ -255,7 +308,7 @@ function saveNetworkConfig(type)
       {
         frontend_log_show(title, {error: 0, content: 'Config saved. Device is reconnecting…'});
         if (type === 'wifi')
-          startWifiConnectionPoll();
+          _startWifiConnectionPoll();
         return;
       }
       frontend_log_show(title, {error: 1, content: 'Error saving config (HTTP ' + jqXHR.status + ').'});
@@ -263,16 +316,7 @@ function saveNetworkConfig(type)
   });
 }
 
-function startWifiConnectionPoll()
-{
-  const statusEl = document.getElementById('wifi-save-status');
-  statusEl.style.display = 'inline';
-  statusEl.style.color   = 'darkorange';
-  statusEl.innerText     = 'Connecting…';
-  pollWifiConnection(statusEl);
-}
-
-function saveMdnsHostname()
+function _onSaveMdnsHostname()
 {
   const form     = document.getElementById('mdns-config-form');
   const hostname = form.querySelector('[name=hostname]').value;
@@ -289,42 +333,4 @@ function saveMdnsHostname()
         setTimeout(function() { location.assign('http://' + hostname + '.local/'); }, 1500);
     }
   });
-}
-
-function pollWifiConnection(statusEl, attempts = 0)
-{
-  if (attempts >= 20)
-  {
-    statusEl.style.color = 'red';
-    statusEl.innerText   = 'Timeout — check WiFi credentials.';
-    return;
-  }
-
-  setTimeout(function() {
-    apiRequest({
-      url: '/network/status', type: 'GET', dataType: 'json',
-      logFailure: false,
-      success: function(status)
-      {
-        updateNetworkStatus(status);
-        
-        if (!NET_STATE[status.mode].isAccessPoint && status.ip)
-        {
-          statusEl.style.color = 'green';
-          statusEl.innerText   = 'Connected! Redirecting to ' + status.ip + '…';
-          setTimeout(function() { location.assign('http://' + status.ip + '/'); }, 1500);
-        }
-        else
-        {
-          statusEl.innerText = 'Connecting… (' + (attempts + 1) + ')';
-          pollWifiConnection(statusEl, attempts + 1);
-        }
-      },
-      error: function()
-      {
-        statusEl.innerText = 'Waiting for device… (' + (attempts + 1) + ')';
-        pollWifiConnection(statusEl, attempts + 1);
-      }
-    });
-  }, 2000);
 }

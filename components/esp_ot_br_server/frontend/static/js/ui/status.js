@@ -2,28 +2,9 @@
 Statusanzeigen, Netzwerk-Badges, Flash-Status
 */
 
-import {
-  getFlashFirstBoot,
-  setFlashStatus,
-  setFlashFirstBoot,
-  FLASH_STATUS
-} from "../core/state.js";
-
-function _isFlashStatusActive() {
-  return !!document.querySelector('#flash_status .flash-status-view');
-}
 
 export function showFlashModal(phase) {
-  if (!setFlashStatus(FLASH_STATUS.RUNNING)) return;
-  if (!_isFlashStatusActive()) {
-    const statusEl = document.getElementById('flash_status');
-    const tpl = document.getElementById('flash-status-tpl').content.cloneNode(true);
-    statusEl.replaceChildren(tpl);
-    document.getElementById('flash_firmware_list').style.display = 'none';
-    document.getElementById('flash_rcp_tabs').style.display = 'none';
-    document.getElementById('flash_window_close').style.display = 'none';
-    document.getElementById('flash_window_title').innerText = 'Flashing…';
-  }
+  _ensureFlashModal();
   document.getElementById('flash_status').querySelector('.flash-status-phase').textContent =
     _flashPhaseLabel(phase);
   document.getElementById('flash_window').style.display = 'flex';
@@ -31,7 +12,6 @@ export function showFlashModal(phase) {
 
 export function hideFlashModal() {
   document.getElementById('flash_window').style.display = 'none';
-  if (!setFlashStatus(FLASH_STATUS.STOPPED)) return;
   _resetFlashStatus();
 }
 
@@ -44,34 +24,28 @@ export function updateFlashProgress(target, phase, percent) {
 }
 
 export function showFlashTimeout() {
-  if (!setFlashStatus(FLASH_STATUS.UNKNOWN)) return;
   document.getElementById('flash_status').querySelector('.flash-status-phase').textContent = "Recieved no flash-status. Status unknown, please check the device-state BEFORE flashing again.";
   document.getElementById('flash_window_close').style.display = '';
 }
 
 export function onFlashComplete(target, success, error) {
-  if (_isFlashStatusActive()) {
-    const statusEl = document.getElementById('flash_status');
-    statusEl.querySelector('.flash-progress-bar-fill').style.width = '100%';
-    statusEl.querySelector('.flash-progress-label').textContent = '100%';
-    statusEl.querySelector('.flash-status-phase').textContent =
-      success ? 'Flash complete!' : 'Flash failed: ' + (error || 'Unknown error');
-  }
+  _ensureFlashModal();
+  const statusEl = document.getElementById('flash_status');
+  statusEl.querySelector('.flash-progress-bar-fill').style.width = '100%';
+  statusEl.querySelector('.flash-progress-label').textContent = '100%';
+  statusEl.querySelector('.flash-status-phase').textContent =
+    success ? 'Flash complete!' : 'Flash failed: ' + (error || 'Unknown error');
+  
 
-  if (success && getFlashFirstBoot()) {
-    if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
-    if (!setFlashFirstBoot(false)) return;
-    setTimeout(function() { location.reload(); }, 1500);
-    return;
-  }
+  
 
-  if (success) {
-    if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
-    setTimeout(hideFlashModal, 2000);
-  } else {
-    if (!setFlashStatus(FLASH_STATUS.FAILED)) return;
+  if (!success) {
     document.getElementById('flash_window_close').style.display = '';
   }
+}
+
+function _isFlashStatusActive() {
+  return !!document.querySelector('#flash_status .flash-status-view');
 }
 
 function _flashPhaseLabel(phase) {
@@ -89,4 +63,16 @@ function _resetFlashStatus() {
   document.getElementById('flash_firmware_list').style.display = '';
   document.getElementById('flash_window_close').style.display = '';
   document.getElementById('flash_window_title').innerText = 'Select Firmware';
+}
+
+function _ensureFlashModal() {
+  if (!_isFlashStatusActive()) {
+    const statusEl = document.getElementById('flash_status');
+    const tpl = document.getElementById('flash-status-tpl').content.cloneNode(true);
+    statusEl.replaceChildren(tpl);
+    document.getElementById('flash_firmware_list').style.display = 'none';
+    document.getElementById('flash_rcp_tabs').style.display = 'none';
+    document.getElementById('flash_window_close').style.display = 'none';
+    document.getElementById('flash_window_title').innerText = 'Flashing…';
+  }
 }

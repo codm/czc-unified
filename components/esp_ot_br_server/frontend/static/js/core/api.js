@@ -24,7 +24,7 @@ export function apiRequest(options) {
 
   if (logFailure) {
     request.fail((jqXHR, textStatus) => {
-      logApiFailure(ajaxOptions, jqXHR, textStatus);
+      _logApiFailure(ajaxOptions, jqXHR, textStatus);
     });
   }
 
@@ -71,7 +71,7 @@ export function apiDelete(endpoint, options = {}) {
   });
 }
 
-function logApiFailure(options, jqXHR, textStatus) {
+function _logApiFailure(options, jqXHR, textStatus) {
   const method = (options.method || options.type || 'GET').toUpperCase();
   const endpoint = options.url.split(/[?#]/, 1)[0];
 

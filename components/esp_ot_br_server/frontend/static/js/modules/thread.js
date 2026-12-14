@@ -15,19 +15,21 @@ Deine bisherigen Thread-Funktionen würde ich hier sammeln:
 Damit bleibt OpenThread vollständig von Zigbee und der allgemeinen Geräteverwaltung getrennt.
 */
 
+// PUBLIC
+
 export function initOpenThread() {
   registerActions({
-    frontend_click_for_more_form_param,
-    frontend_click_copy_network_info_to_form,
-    http_server_scan_thread_network,
-    frontend_show_join_network_window,
-    frontend_submit_join_network,
-    frontend_cancel_join_network,
-    frontend_join_type_select,
-    http_server_add_prefix_to_thread_network,
-    http_server_delete_prefix_from_thread_network,
-    http_server_get_thread_network_properties,
-    http_server_thread_network_commissioner
+    frontend_click_for_more_form_param: _onRevealThreadFormOptions,
+    // frontend_click_copy_network_info_to_form: _onCopyNetworkInfoToForm,
+    http_server_scan_thread_network: _onScanThreadNetworks,
+    frontend_show_join_network_window: _onShowThreadJoinDialog,
+    frontend_submit_join_network: _onSubmitThreadJoin,
+    frontend_cancel_join_network: _onCancelThreadJoin,
+    frontend_join_type_select: _onThreadCredentialTypeChange,
+    http_server_add_prefix_to_thread_network: _onAddThreadPrefix,
+    http_server_delete_prefix_from_thread_network: _onDeleteThreadPrefix,
+    http_server_get_thread_network_properties: _onRefreshThreadProperties,
+    // http_server_thread_network_commissioner: _onStartThreadCommissioner
   });
 
   document.getElementById('join_network_table')
@@ -36,56 +38,22 @@ export function initOpenThread() {
     });
 
   const networkForm = document.getElementById('network_form');
-  networkForm?.addEventListener('submit', http_server_upload_form_network_table);
+  networkForm?.addEventListener('submit', _onSubmitNetworkForm);
   networkForm?.addEventListener('input', function() {
     const status = document.getElementById("form_tip");
     if (!status.classList.contains("form-status--pending"))
-      setFormStatus("", "info");
+      _setFormStatus("", "info");
   });
 }
 
-function frontend_click_for_more_form_param() {
-  const elem = document.getElementById("form-more-param");
-  if (elem.style.display === 'block') {
-    elem.style.display = 'none';
-    setText(document.getElementById('form-more-tip'), "for more &#x21B5;");
-  } else {
-    elem.style.display = 'block';
-    setText(document.getElementById('form-more-tip'), "for less &#x21B5;");
-  }
-}
+// PRIVATE
 
-function frontend_click_copy_network_info_to_form(arg) {
-  const row = arg.closest('tr')?.cells;
-  if (!row?.length)
-    return;
-  const data = {
-    id: row[0].textContent,
-    network_name: row[1].textContent,
-    extended_panid: row[2].textContent,
-    panid: row[3].textContent,
-    mac_address: row[4].textContent,
-    channel: row[5].textContent,
-    dBm: row[6].textContent,
-    LQI: row[7].textContent,
-  };
-
-  document.getElementsByName("networkName")[0].value = data.network_name;
-  document.getElementsByName("extPanId")[0].value = data.extended_panid;
-  document.getElementsByName("panId")[0].value = data.panid;
-  document.getElementsByName("channel")[0].value = data.channel;
-
-  setFormStatus("Network details copied into the form.", "info");
-}
-
-function fill_thread_available_network_table(data) {
+function _renderAvailableThreadNetworks(data) {
   const body = document.getElementById("available_networks_body");
-  body.innerHTML =
-      "<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>"; // clear table
+  body.replaceChildren();
   if (data.error)
     return;
 
-  body.replaceChildren();
   for (const keys of data.result) {
     const row = document.createElement('tr');
     for (const value of Object.values(keys)) {
@@ -109,27 +77,9 @@ function fill_thread_available_network_table(data) {
       "Available Thread Networks: Scan Completed"
 }
 
-function http_server_scan_thread_network() {
-  document.getElementById("available_networks_table").caption.innerText =
-      "Available Thread Networks: Waiting ..."
-  frontend_log_show("Available Network", {error: 0, content: "Waiting..."});
-
-  apiRequest({
-    url : '/available_network',
-    async : true,
-    contentType : 'application/json;charset=utf-8',
-    type : 'GET',
-    dataType : "json",
-    data : "",
-    success : function(arg) {
-      fill_thread_available_network_table(arg);
-    }
-  })
-}
-
 let selectedNetworkRow = null;
 
-function http_server_join_thread_network(root) {
+function _requestThreadNetworkJoin(root) {
   apiRequest({
     url : '/join_network',
     async : true,
@@ -139,51 +89,14 @@ function http_server_join_thread_network(root) {
     data : JSON.stringify(root)
   })
 }
-
-function frontend_show_join_network_window(arg) {
-  selectedNetworkRow = arg.closest('tr');
-  openModal("join_window");
-}
-
-function frontend_submit_join_network() {
-  if (!selectedNetworkRow?.cells.length) {
-    console.log("Invalid Network!");
-    return;
-  }
-  const root = serializeFormToJson(document.getElementById("join_network_table"));
-  root.index = parseInt(selectedNetworkRow.cells[0].textContent, 10);
-  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
-    root.defaultRoute = 1;
-  else
-    root.defaultRoute = 0;
-
-  http_server_join_thread_network(root);
-  closeModal("join_window");
-}
-
-function frontend_cancel_join_network() {
-  closeModal("join_window");
-  return false;
-}
-
-function frontend_join_type_select(data) {
-  if (data.options[data.selectedIndex].value === "network_key_type") {
-    document.getElementById('join_network_key').style.display = 'block'
-    document.getElementById('join_thread_pskd').style.display = 'none'
-  } else if (data.options[data.selectedIndex].value === "thread_pskd_type") {
-    document.getElementById('join_network_key').style.display = 'none'
-    document.getElementById('join_thread_pskd').style.display = 'block'
-  }
-}
-
-function setFormStatus(message, type) {
+function _setFormStatus(message, type) {
   const status = document.getElementById("form_tip");
   status.textContent = message;
   status.className = "form-status form-status--" + type;
   status.hidden = !message;
 }
 
-function handle_form_response_message(arg) {
+function _handleNetworkFormResponse(arg) {
   const succeeded = Object.prototype.hasOwnProperty.call(arg, "error") &&
     !arg.error && arg.result === "successful";
   const message = typeof arg.message === "string" && arg.message.trim()
@@ -192,54 +105,7 @@ function handle_form_response_message(arg) {
       ? "Thread network formed successfully."
       : "Could not form the Thread network. Check the settings and try again.";
 
-  setFormStatus(message, succeeded ? "success" : "error");
-}
-
-function http_server_upload_form_network_table(event) {
-  event.preventDefault();
-  const form = document.getElementById("network_form");
-  const channelInput = form.querySelector('[name="channel"]');
-
-  if (!form.reportValidity())
-    return;
-
-  const channel = channelInput.valueAsNumber;
-  if (!Number.isInteger(channel) || channel < 11 || channel > 26) {
-    setFormStatus("Enter a whole channel number from 11 to 26.", "error");
-    channelInput.focus();
-    return;
-  }
-
-  const root = serializeFormToJson(form);
-  root.channel = channel;
-  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
-    root.defaultRoute = 1;
-  else
-    root.defaultRoute = 0;
-
-  setFormStatus("Sending network settings…", "pending");
-
-  apiRequest({
-    url : '/form_network',
-    async : true,
-    contentType : 'application/json;charset=utf-8',
-    type : 'POST',
-    dataType : "json",
-    data : JSON.stringify(root),
-    success : function(arg) {
-      if (arg !== null &&
-        typeof arg === "object" &&
-        !Array.isArray(arg) &&
-        Object.keys(arg).length > 0) {
-        handle_form_response_message(arg);
-      } else {
-        setFormStatus("The device returned an unexpected response.", "error");
-      }
-    },
-    error: function() {
-      setFormStatus("Could not reach the device. Check the connection and try again.", "error");
-    }
-  })
+  _setFormStatus(message, succeeded ? "success" : "error");
 }
 
 const THREAD_STATUS_FIELDS = [
@@ -263,7 +129,7 @@ const THREAD_STATUS_FIELDS = [
   ["WPAN service", "WPAN-service"]
 ];
 
-function decode_thread_status_package(statusPackage) {
+function _decodeThreadStatusPackage(statusPackage) {
   if (statusPackage?.error)
     return;
 
@@ -277,13 +143,151 @@ function decode_thread_status_package(statusPackage) {
     const value = result[field];
     if (!setText(document.getElementById(id), value))
        console.warn(`Thread status element not found: #${id}`);
-      
+
     if (!setText(document.getElementById(`t-${id}`), value))
        console.warn(`Thread status element not found: #t-${id}`);
   }
 }
 
-function http_server_get_thread_network_properties() {
+// DOM ACTIONS
+
+function _onRevealThreadFormOptions() {
+  const elem = document.getElementById("form-more-param");
+  if (elem.style.display === 'block') {
+    elem.style.display = 'none';
+    setText(document.getElementById('form-more-tip'), "for more &#x21B5;");
+  } else {
+    elem.style.display = 'block';
+    setText(document.getElementById('form-more-tip'), "for less &#x21B5;");
+  }
+}
+
+/* Not used at the moment but kept as legacy code
+function _onCopyNetworkInfoToForm(arg) {
+  const row = arg.closest('tr')?.cells;
+  if (!row?.length)
+    return;
+  const data = {
+    id: row[0].textContent,
+    network_name: row[1].textContent,
+    extended_panid: row[2].textContent,
+    panid: row[3].textContent,
+    mac_address: row[4].textContent,
+    channel: row[5].textContent,
+    dBm: row[6].textContent,
+    LQI: row[7].textContent,
+  };
+
+  document.getElementsByName("networkName")[0].value = data.network_name;
+  document.getElementsByName("extPanId")[0].value = data.extended_panid;
+  document.getElementsByName("panId")[0].value = data.panid;
+  document.getElementsByName("channel")[0].value = data.channel;
+
+  setFormStatus("Network details copied into the form.", "info");
+}*/
+
+function _onScanThreadNetworks() {
+  document.getElementById("available_networks_table").caption.innerText =
+      "Available Thread Networks: Waiting ..."
+  frontend_log_show("Available Network", {error: 0, content: "Waiting..."});
+
+  apiRequest({
+    url : '/available_network',
+    async : true,
+    contentType : 'application/json;charset=utf-8',
+    type : 'GET',
+    dataType : "json",
+    data : "",
+    success : function(arg) {
+      _renderAvailableThreadNetworks(arg);
+    }
+  })
+}
+
+function _onShowThreadJoinDialog(arg) {
+  selectedNetworkRow = arg.closest('tr');
+  openModal("join_window");
+}
+
+function _onSubmitThreadJoin() {
+  if (!selectedNetworkRow?.cells.length) {
+    console.log("Invalid Network!");
+    return;
+  }
+  const root = serializeFormToJson(document.getElementById("join_network_table"));
+  root.index = parseInt(selectedNetworkRow.cells[0].textContent, 10);
+  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
+    root.defaultRoute = 1;
+  else
+    root.defaultRoute = 0;
+
+  _requestThreadNetworkJoin(root);
+  closeModal("join_window");
+}
+
+function _onCancelThreadJoin() {
+  closeModal("join_window");
+  return false;
+}
+
+function _onThreadCredentialTypeChange(data) {
+  if (data.value === "networkKeyType") {
+    document.getElementById('join_networkKey').style.display = 'block'
+    document.getElementById('join_pskd').style.display = 'none'
+  } else if (data.value === "pskdType") {
+    document.getElementById('join_networkKey').style.display = 'none'
+    document.getElementById('join_pskd').style.display = 'block'
+  }
+}
+
+function _onSubmitNetworkForm(event) {
+  event.preventDefault();
+  const form = document.getElementById("network_form");
+  const channelInput = form.querySelector('[name="channel"]');
+
+  if (!form.reportValidity())
+    return;
+
+  const channel = channelInput.valueAsNumber;
+  if (!Number.isInteger(channel) || channel < 11 || channel > 26) {
+    _setFormStatus("Enter a whole channel number from 11 to 26.", "error");
+    channelInput.focus();
+    return;
+  }
+
+  const root = serializeFormToJson(form);
+  root.channel = channel;
+  if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
+    root.defaultRoute = 1;
+  else
+    root.defaultRoute = 0;
+
+  _setFormStatus("Sending network settings…", "pending");
+
+  apiRequest({
+    url : '/form_network',
+    async : true,
+    contentType : 'application/json;charset=utf-8',
+    type : 'POST',
+    dataType : "json",
+    data : JSON.stringify(root),
+    success : function(arg) {
+      if (arg !== null &&
+        typeof arg === "object" &&
+        !Array.isArray(arg) &&
+        Object.keys(arg).length > 0) {
+        _handleNetworkFormResponse(arg);
+      } else {
+        _setFormStatus("The device returned an unexpected response.", "error");
+      }
+    },
+    error: function() {
+      _setFormStatus("Could not reach the device. Check the connection and try again.", "error");
+    }
+  })
+}
+
+function _onRefreshThreadProperties() {
   apiRequest({
     url : '/get_properties',
     async : true,
@@ -292,12 +296,12 @@ function http_server_get_thread_network_properties() {
     dataType : "json",
     data : "",
     success : function(arg) {
-      decode_thread_status_package(arg);
+      _decodeThreadStatusPackage(arg);
     }
   })
 }
 
-function http_server_add_prefix_to_thread_network() {
+function _onAddThreadPrefix() {
   const root = serializeFormToJson(document.getElementById("network_setting"));
   if (Object.prototype.hasOwnProperty.call(root, "defaultRoute") && root.defaultRoute === "on")
     root.defaultRoute = 1;
@@ -314,7 +318,7 @@ function http_server_add_prefix_to_thread_network() {
   })
 }
 
-function http_server_delete_prefix_from_thread_network() {
+function _onDeleteThreadPrefix() {
   const root = serializeFormToJson(document.getElementById("network_setting"));
   apiRequest({
     url : '/delete_prefix',
@@ -326,7 +330,8 @@ function http_server_delete_prefix_from_thread_network() {
   })
 }
 
-function http_server_thread_network_commissioner() {
+/* Not used at the moment but kept as legacy code
+function _onStartThreadCommissioner() {
   const root = {
     pskd : "1234567890",
   };
@@ -339,4 +344,4 @@ function http_server_thread_network_commissioner() {
     dataType : "json",
     data : JSON.stringify(root)
   })
-}
+} */

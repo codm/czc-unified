@@ -16,15 +16,21 @@ Hierhin gehören:
 Auch die D3-Variablen wie svg, force, link und node sollten ausschließlich innerhalb dieses Moduls verwaltet werden.
 */
 
+// PUBLIC
+
 export function initTopology() {
-  registerActions({ http_server_build_thread_network_topology });
+  registerActions({
+    http_server_build_thread_network_topology: _onBuildThreadNetworkTopology
+  });
   svg = d3.select('.d3graph')
     .append("svg")
     .attr('preserveAspectRatio', 'xMidYMid meet');
   force = d3.layout.force();
 }
 
-function ctrl_thread_network_topology(arg) {
+// PRIVATE
+
+function _handleThreadNetworkTopology(arg) {
   let nodeInfo = null;
   let topologyInfo = null;
   if (arg === "Running" || arg === "Suspend") {
@@ -40,7 +46,7 @@ function ctrl_thread_network_topology(arg) {
       success : function(msg) {
         nodeInfo = msg;
         if (nodeInfo !== null && topologyInfo !== null) {
-          handle_thread_networks_topology_package(nodeInfo, topologyInfo);
+          _handleThreadNetworkTopologyPackage(nodeInfo, topologyInfo);
         }
       },
       error : function(msg) { console.log(msg) }
@@ -56,7 +62,7 @@ function ctrl_thread_network_topology(arg) {
       success : function(msg) {
         topologyInfo = msg;
         if (nodeInfo !== null && topologyInfo !== null) {
-          handle_thread_networks_topology_package(nodeInfo, topologyInfo);
+          _handleThreadNetworkTopologyPackage(nodeInfo, topologyInfo);
         }
       },
       error : function(msg) { console.log(msg) }
@@ -64,12 +70,7 @@ function ctrl_thread_network_topology(arg) {
   }
 }
 
-function http_server_build_thread_network_topology() {
-  ctrl_thread_network_topology("Running");
-  setText(document.getElementById("btn_topology"), "Reload Topology");
-}
-
-function intToHexString(num, len) {
+function _intToHexString(num, len) {
   let value = num.toString(16);
 
   while (value.length < len) {
@@ -98,7 +99,7 @@ class Topology_Graph {
       'ChannelPages' : {'title' : false, 'content' : false}
     };
   }
-  update_detail_list() {
+  _updateDetailList() {
     for (const detailInfoKey in this.detailList) {
       this.detailList[detailInfoKey]['title'] = false;
     }
@@ -114,7 +115,7 @@ let svg = null;
 let force = null;
 const triggerFlag = true;
 
-function handle_thread_networks_topology_package(node, diag) {
+function _handleThreadNetworkTopologyPackage(node, diag) {
   const nodeMap = {};
   let count = 0;
   let src = 0;
@@ -124,13 +125,13 @@ function handle_thread_networks_topology_package(node, diag) {
   for (const diagOfNode of diagPackage) {
 
     diagOfNode['RouteId'] =
-        '0x' + intToHexString(diagOfNode['Rloc16'] >> 10, 2);
-    diagOfNode['Rloc16'] = '0x' + intToHexString(diagOfNode['Rloc16'], 4);
+        '0x' + _intToHexString(diagOfNode['Rloc16'] >> 10, 2);
+    diagOfNode['Rloc16'] = '0x' + _intToHexString(diagOfNode['Rloc16'], 4);
 
     diagOfNode['LeaderData']['LeaderRouterId'] =
-        '0x' + intToHexString(diagOfNode['LeaderData']['LeaderRouterId'], 2);
+        '0x' + _intToHexString(diagOfNode['LeaderData']['LeaderRouterId'], 2);
     for (const linkNode of diagOfNode['Route']['RouteData']) {
-      linkNode['RouteId'] = '0x' + intToHexString(linkNode['RouteId'], 2);
+      linkNode['RouteId'] = '0x' + _intToHexString(linkNode['RouteId'], 2);
     }
   }
 
@@ -217,10 +218,10 @@ function handle_thread_networks_topology_package(node, diag) {
     src = src + 1;
   }
 
-  draw_thread_topology_graph(topology);
+  _drawThreadTopologyGraph(topology);
 }
 
-function draw_thread_topology_graph(arg) {
+function _drawThreadTopologyGraph(arg) {
   const topology = arg;
   svg.selectAll("*").remove();
   let scale = topology.graph_info.nodes.length;
@@ -418,7 +419,7 @@ function draw_thread_topology_graph(arg) {
             .style('stroke-width', '1px');
         d3.select(this).style('stroke', '#f39191').style('stroke-width', '1px');
         topology.nodeDetailInfo = item;
-        topology.update_detail_list();
+        topology._updateDetailList();
       });
 
   d3.selectAll('.Router')
@@ -450,7 +451,7 @@ function draw_thread_topology_graph(arg) {
             .style('stroke-width', '1px');
         d3.select(this).style('stroke', '#f39191').style('stroke-width', '1px');
         topology.nodeDetailInfo = item;
-        topology.update_detail_list();
+        topology._updateDetailList();
       });
 
   if (triggerFlag) {
@@ -477,6 +478,13 @@ function draw_thread_topology_graph(arg) {
     });
   }
 
-  topology.update_detail_list();
+  topology._updateDetailList();
   topology.graph_isReady = true;
+}
+
+// DOM ACTIONS
+
+function _onBuildThreadNetworkTopology() {
+  _handleThreadNetworkTopology("Running");
+  setText(document.getElementById("btn_topology"), "Reload Topology");
 }

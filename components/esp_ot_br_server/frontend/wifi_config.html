@@ -174,11 +174,11 @@
 
     <div class="content-panel" style="margin-top:0;">
       <div class="form-card" style="margin-top:0;">
-        <form id="wifi-form" onsubmit="return false">
+        <form id="wifi-form">
 
           <div class="scan-row">
             <p class="field-label" style="margin:0;">WiFi Network</p>
-            <button type="button" class="btn-sm" id="scan-btn" onclick="scanWifiNetworks()">SCAN</button>
+            <button type="button" class="btn-sm" id="scan-btn">SCAN</button>
           </div>
           <p class="scan-status" id="scan-status"></p>
           <div class="scan-results" id="scan-results"></div>
@@ -190,7 +190,7 @@
           <input name="password" type="password" class="form-control" placeholder="Password" autocomplete="off">
 
           <div class="check-row">
-            <input type="checkbox" id="wifi-dhcp" name="dhcp" checked onchange="toggleStaticIpFields()">
+            <input type="checkbox" id="wifi-dhcp" name="dhcp" checked>
             <label for="wifi-dhcp" class="checkbox-label">Use DHCP</label>
           </div>
           <div id="wifi-static-fields">
@@ -205,7 +205,7 @@
           </div>
 
           <div class="form-actions">
-            <button type="button" class="btn btn-primary" onclick="saveWifiConfig()">Connect</button>
+            <button id="wifi-connect" type="button" class="btn btn-primary">Connect</button>
             <span id="wifi-save-status" class="save-status"></span>
           </div>
         </form>
@@ -215,140 +215,6 @@
 
   <div class="standalone-footer">&copy; 2026 cod.m GmbH</div>
 
-  <script>
-    function toggleStaticIpFields() {
-      var dhcp = document.getElementById('wifi-dhcp').checked;
-      document.querySelectorAll('#wifi-static-fields input').forEach(function (input) {
-        input.disabled = dhcp;
-      });
-    }
-
-    function loadWifiConfig() {
-      fetch('/network/wifi')
-        .then(function (r) { return r.json(); })
-        .then(function (cfg) {
-          var form = document.getElementById('wifi-form');
-          form.querySelector('[name=ssid]').value            = cfg.ssid || '';
-          form.querySelector('[name=static_ip]').value        = cfg.static_ip     || '';
-          form.querySelector('[name=gateway]').value          = cfg.gateway       || '';
-          form.querySelector('[name=dns_primary]').value      = cfg.dns_primary   || '';
-          form.querySelector('[name=dns_secondary]').value    = cfg.dns_secondary || '';
-          document.getElementById('wifi-dhcp').checked = cfg.dhcp !== false;
-          toggleStaticIpFields();
-        })
-        .catch(function () { /* no config saved yet — keep the form empty */ });
-    }
-
-    function renderScanResults(networks) {
-      var container = document.getElementById('scan-results');
-      container.innerHTML = '';
-
-      if (!networks.length) {
-        document.getElementById('scan-status').innerText = 'No networks found.';
-        return;
-      }
-
-      networks
-        .slice()
-        .sort(function (a, b) { return (b.rssi || -100) - (a.rssi || -100); })
-        .forEach(function (net) {
-          var row = document.createElement('div');
-          row.className = 'scan-results-row';
-
-          var ssid = document.createElement('span');
-          ssid.className = 'scan-ssid';
-          ssid.textContent = net.ssid || '(hidden network)';
-
-          var meta = document.createElement('span');
-          meta.className = 'scan-meta';
-          meta.textContent = (net.authmode ? 'Secured · ' : 'Open · ') + (net.rssi || '—') + ' dBm';
-
-          row.appendChild(ssid);
-          row.appendChild(meta);
-          row.addEventListener('click', function () {
-            document.querySelector('#wifi-form [name=ssid]').value = net.ssid || '';
-            document.querySelector('#wifi-form [name=password]').focus();
-            container.style.display = 'none';
-          });
-          container.appendChild(row);
-        });
-
-      container.style.display = 'block';
-    }
-
-    function scanWifiNetworks() {
-      var btn     = document.getElementById('scan-btn');
-      var status  = document.getElementById('scan-status');
-      var results = document.getElementById('scan-results');
-
-      btn.disabled = true;
-      results.style.display = 'none';
-      status.innerText = 'Scanning…';
-
-      fetch('/network/wifi/scan')
-        .then(function (r) {
-          if (!r.ok) throw new Error('scan failed');
-          return r.json();
-        })
-        .then(function (data) {
-          status.innerText = '';
-          renderScanResults(data || []);
-        })
-        .catch(function () {
-          status.innerText = 'Scan unavailable — enter the network name manually below.';
-        })
-        .then(function () { btn.disabled = false; });
-    }
-
-    function saveWifiConfig() {
-      var form     = document.getElementById('wifi-form');
-      var statusEl = document.getElementById('wifi-save-status');
-      var ssid     = form.querySelector('[name=ssid]').value;
-
-      if (!ssid) {
-        statusEl.style.display = 'inline';
-        statusEl.style.color   = 'red';
-        statusEl.innerText     = 'Please enter or select a network name.';
-        return;
-      }
-
-      var payload = {
-        ssid:          ssid,
-        password:      form.querySelector('[name=password]').value,
-        dhcp:          document.getElementById('wifi-dhcp').checked,
-        static_ip:     form.querySelector('[name=static_ip]').value,
-        gateway:       form.querySelector('[name=gateway]').value,
-        dns_primary:   form.querySelector('[name=dns_primary]').value,
-        dns_secondary: form.querySelector('[name=dns_secondary]').value
-      };
-
-      statusEl.style.display = 'inline';
-      statusEl.style.color   = 'gray';
-      statusEl.innerText     = 'Saving…';
-
-      /* A dropped connection right after saving is expected: if the credentials are
-         correct, the device joins the new network and shuts down this access point,
-         disconnecting this browser along with it — so success and network failure
-         are handled the same way here. The device itself serves the normal UI again
-         once it is back online (see index_html_get_handler in esp_br_web.c). */
-      fetch('/network/wifi', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-        .then(function () { onWifiSaved(statusEl, ssid); })
-        .catch(function () { onWifiSaved(statusEl, ssid); });
-    }
-
-    function onWifiSaved(statusEl, ssid) {
-      statusEl.style.color = 'green';
-      statusEl.innerText   =
-        'Saved. The device is attempting to connect to "' + ssid + '". ' +
-        'If this access point disappears, reconnect your device to your normal WiFi ' +
-        'network and look for the CZC there.';
-    }
-
-    loadWifiConfig();
-  </script>
+  <script type="module" src="/static/js/wifi-config.js"></script>
 </body>
 </html>
