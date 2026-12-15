@@ -29,7 +29,10 @@ public:
     /// Toggles only the Thread interface; the stack keeps running (not the same as stop()).
     [[nodiscard]] virtual std::expected<void, otError> setEnabled(bool enabled) = 0;
 
-    [[nodiscard]] virtual std::expected<otCommissionerState, otError> commissionerState() const = 0;
+/// Starts the commissioner if needed and allows any joiner that knows the PSKd for timeoutSeconds.
+/// Blocks until the leader has accepted this border router as commissioner.
+[[nodiscard]] virtual std::expected<void, otError> allowJoiner(const std::string& pskd,
+                                                               uint32_t timeoutSeconds) = 0;
 };
 
 #endif // INETWORKFORMATION_H_

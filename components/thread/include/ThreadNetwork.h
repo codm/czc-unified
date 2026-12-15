@@ -25,9 +25,19 @@ private:
     std::expected<void, otError> runJoiner(const JoinWithPskd& credential);
     std::expected<void, otError> startThreadWithPrefix(const PrefixConfig& prefix);
     static void handleJoinResult(otError error, void* context);
+    
+    static void handleActiveScanEvent(otActiveScanResult *aResult, void *aContext); 
+
+    static void handleCommissionerStateChanged(otCommissionerState state, void* context);
+    static void handleCommissionerJoinerEvent(otCommissionerJoinerEvent event, const otJoinerInfo*, const otExtAddress*, void*);
 
     SemaphoreHandle_t _joinDone{nullptr};
     otError _joinResult{OT_ERROR_GENERIC}; // written by the OT task, guarded by the OT lock
+    
+    SemaphoreHandle_t _discoveryDone{nullptr};
+    std::vector<DiscoveredNetwork> _discoverResults;
+    
+    SemaphoreHandle_t _commissionerActive{nullptr};
 public:
     explicit ThreadNetwork(const IThreadStackState& stackState);
     ~ThreadNetwork() override;
@@ -60,7 +70,7 @@ public:
     std::expected<void, otError> addOnMeshPrefix(const PrefixConfig& config) override;
     std::expected<void, otError> removeOnMeshPrefix(const otIp6Prefix& prefix) override;
     std::expected<void, otError> setEnabled(bool enabled) override;
-    std::expected<otCommissionerState, otError> commissionerState() const override;
+    std::expected<void, otError> allowJoiner(const std::string& pskd, uint32_t timeoutSeconds) override;
 };
 
 #endif // THREADNETWORK_H_

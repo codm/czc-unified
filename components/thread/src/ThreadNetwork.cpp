@@ -8,6 +8,7 @@
 #include "openthread/dataset_ftd.h"
 #include "openthread/border_router.h"
 #include "freertos/task.h"
+#include "openthread/server.h"
 #include "esp_log.h"
 
 #include "OtLock.h"
@@ -28,7 +29,10 @@ otNetworkName toNetworkName(const char* name)
 } // namespace
 
 ThreadNetwork::ThreadNetwork(const IThreadStackState &stackState)
-    : _stackState(stackState), _joinDone(xSemaphoreCreateBinary())
+    : _stackState(stackState), 
+    _joinDone(xSemaphoreCreateBinary()), 
+    _discoveryDone(xSemaphoreCreateBinary()), 
+    _commissionerActive(xSemaphoreCreateBinary())
 {
 }
 
@@ -427,7 +431,6 @@ constexpr const char* kVendorModel     = "czc";
 constexpr const char* kVendorSwVersion = "1.0.0";
 constexpr TickType_t  kJoinTimeout     = pdMS_TO_TICKS(15000);
 }
-
 std::expected<void, otError> ThreadNetwork::applyNetworkKey(const JoinWithNetworkKey& credential)
 {
     OtLock lock;
@@ -556,4 +559,222 @@ std::expected<void, otError> ThreadNetwork::join(const JoinParams& params)
         return credentialResult;
     }
     return startThreadWithPrefix(params.prefix);
+}
+
+void ThreadNetwork::handleActiveScanEvent(otActiveScanResult *aResult, void *aContext)
+{
+    auto self {static_cast<ThreadNetwork*>(aContext)};
+    if ((aResult) == nullptr) {
+        xSemaphoreGive(self->_discoveryDone);
+        return;
+    }
+    DiscoveredNetwork network{};
+    network.id          = static_cast<uint16_t>(self->_discoverResults.size() + 1);   // 1-based, like the frontend expects
+    network.networkName = aResult->mNetworkName;
+    network.extPanId    = aResult->mExtendedPanId;
+    network.panId       = aResult->mPanId;
+    network.extAddress  = aResult->mExtAddress;
+    network.channel     = aResult->mChannel;
+    network.rssi        = aResult->mRssi;
+    network.lqi         = aResult->mLqi;
+    self->_discoverResults.push_back(network);
+}
+
+namespace {
+constexpr uint32_t   kAllChannels    = 0;   // 0 = scan every supported channel
+constexpr TickType_t kDiscoverTimeout = pdMS_TO_TICKS(10000);
+}
+std::expected<std::vector<DiscoveredNetwork>, otError> ThreadNetwork::discover()
+{
+    xSemaphoreTake(_discoveryDone, 0);   // drop a stale signal from an earlier timed-out scan
+
+    {
+        OtLock lock;
+        if (!_stackState.isRunning()) {
+            return std::unexpected(OT_ERROR_INVALID_STATE);
+        }
+        _discoverResults.clear();
+
+        otError ret = otThreadDiscover(esp_openthread_get_instance(), kAllChannels, OT_PANID_BROADCAST,
+                                       false, false, &ThreadNetwork::handleActiveScanEvent, this);
+        if (ret != OT_ERROR_NONE) {
+            ESP_LOGE(TAG, "Failed to start Thread discovery: %s", otThreadErrorToString(ret));
+            return std::unexpected(ret);
+        }
+    }   // lock released: the OT task can now deliver scan results
+
+    if (xSemaphoreTake(_discoveryDone, kDiscoverTimeout) != pdTRUE) {
+        ESP_LOGE(TAG, "Thread discovery timed out");
+        return std::unexpected(OT_ERROR_RESPONSE_TIMEOUT);
+    }
+
+    OtLock lock;
+    return _discoverResults;   // copy while protected
+}
+
+std::expected<void, otError> ThreadNetwork::addOnMeshPrefix(const PrefixConfig &config)
+{
+    otBorderRouterConfig brConfig {};
+    brConfig.mPreferred = true;
+    brConfig.mSlaac = true;
+    brConfig.mStable = true;
+    brConfig.mOnMesh = true;
+    brConfig.mDefaultRoute = config.defaultRoute;
+    brConfig.mPrefix = config.prefix;
+    
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+ 
+    otError ret {otBorderRouterAddOnMeshPrefix(esp_openthread_get_instance(), &brConfig)};
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failedto add mesh prefix");
+        return std::unexpected(ret);
+    }
+
+    return {};
+}
+
+std::expected<void, otError> ThreadNetwork::removeOnMeshPrefix(const otIp6Prefix &prefix)
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    
+    otInstance* instance {esp_openthread_get_instance()};
+    otError ret {otBorderRouterRemoveOnMeshPrefix(instance, &prefix)};
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to remove thread prefix");
+        return std::unexpected(ret);
+    }
+#if OPENTHREAD_CONFIG_BORDER_ROUTER_ENABLE
+    ret = otBorderRouterRegister(instance);
+#else
+    ret = otServerRegister(instance);
+#endif
+    if (ret != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to register in data net");
+        return std::unexpected(ret);
+    }
+
+    return {};
+}
+
+std::expected<void, otError> ThreadNetwork::setEnabled(bool enabled)
+{
+    OtLock lock;
+    if (!_stackState.isRunning()) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    
+    otError ret {OT_ERROR_GENERIC};
+    otInstance* instance {esp_openthread_get_instance()};
+    if (enabled) {
+        if (!otIp6IsEnabled(instance)) {
+            ret = otIp6SetEnabled(instance, true);
+            if (ret != OT_ERROR_NONE) {
+                ESP_LOGE(TAG, "Invalid state");
+                return std::unexpected(ret);
+            }
+        }
+        ret = otThreadSetEnabled(instance, true);
+        if (ret != OT_ERROR_NONE) {
+            ESP_LOGE(TAG, "Invalid state");
+            return std::unexpected(ret);
+        } 
+    } else {
+        ret = otThreadSetEnabled(instance, false);
+        if (ret != OT_ERROR_NONE) {
+            ESP_LOGE(TAG, "Invalid state");
+            return std::unexpected(ret);
+        }
+        ret = otThreadSetEnabled(instance, false);
+        if (ret != OT_ERROR_NONE) {
+            ESP_LOGE(TAG, "Invalid state");
+            return std::unexpected(ret);
+        }   
+    }
+
+    return {};
+}
+
+void handleCommissionerJoinEvent(otCommissionerJoinerEvent event, const otJoinerInfo *info,
+                                const otExtAddress *address, void *aContext) {
+    static const char *const kEventStrings[] = {
+        "start",    // (0) OT_COMMISSIONER_JOINER_START
+        "connect",  // (1) OT_COMMISSIONER_JOINER_CONNECTED
+        "finalize", // (2) OT_COMMISSIONER_JOINER_FINALIZE
+        "end",      // (3) OT_COMMISSIONER_JOINER_END
+        "remove",   // (4) OT_COMMISSIONER_JOINER_REMOVED
+    };
+
+    ESP_LOGI(TAG, "Commissioner: Joiner %s", kEventStrings[(uint8_t)event]);
+    if (address) {
+        ESP_LOGI(TAG, "Commissioner: Joiner address %x:%x:%x:%x:%x:%x:%x:%x", address->m8[7], address->m8[6],
+                 address->m8[5], address->m8[4], address->m8[3], address->m8[2], address->m8[1], address->m8[0]);
+    }
+}
+
+void ThreadNetwork::handleCommissionerStateChanged(otCommissionerState state, void *context)
+{
+    // Runs in the OT task, which already holds the OT lock.
+    auto* self = static_cast<ThreadNetwork*>(context);
+    if (state == OT_COMMISSIONER_STATE_ACTIVE) {
+        xSemaphoreGive(self->_commissionerActive);
+    }
+    ESP_LOGD(TAG, "Commissioner State: %d", state);
+}
+
+namespace {
+constexpr TickType_t kCommissionerStartTimeout = pdMS_TO_TICKS(10000);
+}
+std::expected<void, otError> ThreadNetwork::allowJoiner(const std::string& pskd, uint32_t timeoutSeconds)
+{
+    xSemaphoreTake(_commissionerActive, 0);   // drop a stale signal
+
+    // 1. Start the commissioner if it is not running yet.
+    bool needToWait = false;
+    {
+        OtLock lock;
+        if (!_stackState.isRunning()) {
+            return std::unexpected(OT_ERROR_INVALID_STATE);
+        }
+        otInstance* instance = esp_openthread_get_instance();
+
+        switch (otCommissionerGetState(instance)) {
+        case OT_COMMISSIONER_STATE_ACTIVE:
+            break;
+        case OT_COMMISSIONER_STATE_PETITION:
+            needToWait = true;
+            break;
+        case OT_COMMISSIONER_STATE_DISABLED: {
+            otError err = otCommissionerStart(instance, &ThreadNetwork::handleCommissionerStateChanged,
+                                              &ThreadNetwork::handleCommissionerJoinerEvent, this);
+            if (err != OT_ERROR_NONE) {
+                return std::unexpected(err);
+            }
+            needToWait = true;
+            break;
+        }
+        }
+    }   // lock released: the petition to the leader can now run
+
+    // 2. Wait until the leader has accepted us as commissioner.
+    if (needToWait && xSemaphoreTake(_commissionerActive, kCommissionerStartTimeout) != pdTRUE) {
+        return std::unexpected(OT_ERROR_RESPONSE_TIMEOUT);
+    }
+
+    // 3. Allow any joiner (nullptr = wildcard EUI-64) that knows this PSKd.
+    OtLock lock;
+    otInstance* instance = esp_openthread_get_instance();
+    if (otCommissionerGetState(instance) != OT_COMMISSIONER_STATE_ACTIVE) {
+        return std::unexpected(OT_ERROR_INVALID_STATE);
+    }
+    otError err = otCommissionerAddJoiner(instance, nullptr, pskd.c_str(), timeoutSeconds);
+    if (err != OT_ERROR_NONE) {
+        return std::unexpected(err);
+    }
+    return {};
 }
