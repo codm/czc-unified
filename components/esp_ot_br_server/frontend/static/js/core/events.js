@@ -1,9 +1,9 @@
-
-
-import { updateNetworkStatus } from "../modules/network.js";
-import { handleDeviceState, handleFlashComplete, handleFlashProgress } from "../modules/flash.js";
-
-
+import { updateNetworkStatus } from '../modules/network.js';
+import {
+  handleDeviceState,
+  handleFlashComplete,
+  handleFlashProgress,
+} from '../modules/flash.js';
 
 /*
 Hierhin gehört deine komplette EventSource-Logik:
@@ -34,7 +34,7 @@ export function initEventSource() {
   });
 
   // network
-  es.addEventListener('network_state_change', function(e) {
+  es.addEventListener('network_state_change', function (e) {
     const status = JSON.parse(e.data);
     updateNetworkStatus(status);
   });

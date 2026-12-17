@@ -5,9 +5,9 @@ IP-Adressen, Hostnamen und Formulareingaben validieren
 export function parseTrustedHttpsUrl(
   rawUrl,
   allowedHosts,
-  { label = "URL", allowedPathPrefixes } = {}
+  { label = 'URL', allowedPathPrefixes } = {}
 ) {
-  if (typeof rawUrl !== "string" || rawUrl.trim() === "") {
+  if (typeof rawUrl !== 'string' || rawUrl.trim() === '') {
     console.warn(`[${label}] Rejected empty or non-string URL`);
     return null;
   }
@@ -20,7 +20,7 @@ export function parseTrustedHttpsUrl(
     return null;
   }
 
-  if (parsed.protocol !== "https:") {
+  if (parsed.protocol !== 'https:') {
     console.warn(`[${label}] Rejected non-HTTPS URL (${parsed.protocol})`);
     return null;
   }
@@ -35,9 +35,14 @@ export function parseTrustedHttpsUrl(
     return null;
   }
 
-  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0 ||
-      allowedHosts.some((host) => typeof host !== "string")) {
-    console.warn(`[${label}] Rejected URL because no host allowlist was provided`);
+  if (
+    !Array.isArray(allowedHosts) ||
+    allowedHosts.length === 0 ||
+    allowedHosts.some((host) => typeof host !== 'string')
+  ) {
+    console.warn(
+      `[${label}] Rejected URL because no host allowlist was provided`
+    );
     return null;
   }
 
@@ -50,13 +55,21 @@ export function parseTrustedHttpsUrl(
 
   if (allowedPathPrefixes) {
     const prefixes = allowedPathPrefixes[hostname];
-    const hasAllowedPath = Array.isArray(prefixes) && prefixes.some((prefix) => {
-      return parsed.pathname === prefix ||
-        parsed.pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
-    });
+    const hasAllowedPath =
+      Array.isArray(prefixes) &&
+      prefixes.some((prefix) => {
+        return (
+          parsed.pathname === prefix ||
+          parsed.pathname.startsWith(
+            prefix.endsWith('/') ? prefix : `${prefix}/`
+          )
+        );
+      });
 
     if (!hasAllowedPath) {
-      console.warn(`[${label}] Rejected untrusted path "${parsed.pathname}" for host "${hostname}"`);
+      console.warn(
+        `[${label}] Rejected untrusted path "${parsed.pathname}" for host "${hostname}"`
+      );
       return null;
     }
   }
@@ -64,12 +77,15 @@ export function parseTrustedHttpsUrl(
   return parsed.href;
 }
 
-export function validateNavHref(rawHref, fallbackId = "") {
-  const candidate = typeof rawHref === "string" && rawHref.trim() !== ""
-    ? rawHref.trim()
-    : (fallbackId ? `#${fallbackId}` : "");
+export function validateNavHref(rawHref, fallbackId = '') {
+  const candidate =
+    typeof rawHref === 'string' && rawHref.trim() !== ''
+      ? rawHref.trim()
+      : fallbackId
+        ? `#${fallbackId}`
+        : '';
 
-  if (!candidate || !candidate.startsWith("#") || candidate.length === 1) {
+  if (!candidate || !candidate.startsWith('#') || candidate.length === 1) {
     return null;
   }
 

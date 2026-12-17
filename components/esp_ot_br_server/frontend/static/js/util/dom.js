@@ -11,8 +11,7 @@ export function registerActions(handlers) {
   }
 
   for (const type of ['click', 'change']) {
-    if (boundEvents.has(type))
-      continue;
+    if (boundEvents.has(type)) continue;
 
     document.addEventListener(type, _dispatchAction);
     boundEvents.add(type);
@@ -24,10 +23,8 @@ export function serializeFormToJson(form) {
 
   for (const [name, value] of new FormData(form).entries()) {
     if (Object.prototype.hasOwnProperty.call(result, name)) {
-      if (Array.isArray(result[name]))
-        result[name].push(value);
-      else
-        result[name] = [result[name], value];
+      if (Array.isArray(result[name])) result[name].push(value);
+      else result[name] = [result[name], value];
     } else {
       result[name] = value;
     }
@@ -40,7 +37,7 @@ export function setText(el, value) {
   if (!el) {
     return false;
   }
-  el.textContent = value === null || value === undefined ? "" : String(value);
+  el.textContent = value === null || value === undefined ? '' : String(value);
   return true;
 }
 
@@ -50,8 +47,7 @@ function _dispatchAction(event) {
     return;
 
   const handler = actionHandlers.get(element.dataset.action);
-  if (!handler)
-    return;
+  if (!handler) return;
 
   const args = element.dataset.actionArgs
     ? JSON.parse(element.dataset.actionArgs)
@@ -59,13 +55,11 @@ function _dispatchAction(event) {
   if (!Array.isArray(args))
     throw new TypeError('data-action-args must be a JSON array');
 
-  handler(...args.map(function(arg) {
-    if (arg === '$element')
-      return element;
-    if (arg === '$value')
-      return element.value;
-    return arg;
-  }));
+  handler(
+    ...args.map(function (arg) {
+      if (arg === '$element') return element;
+      if (arg === '$value') return element.value;
+      return arg;
+    })
+  );
 }
-
-
