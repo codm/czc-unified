@@ -830,10 +830,12 @@
               <p>Standalone Zigbee router &mdash; RCP operates independently, ESP idles.</p>
             </div>
           </div>
-          <div id="mode-confirm-bar">
-            <p>Selected: <strong id="mode-confirm-name"></strong></p>
-            <button id="mode-confirm-btn" class="btn-dialog-confirm" data-action="confirmModeSelection">Confirm &amp; Flash RCP</button>
-            <button class="btn-dialog-cancel" data-action="cancelModeSelection">Back</button>
+          <div id="mode-confirm-bar" style="display:none;">
+            <p class="mode-confirm-selection">Selected: <strong id="mode-confirm-name"></strong></p>
+            <div class="mode-confirm-actions">
+              <button class="btn-dialog-cancel" data-action="cancelModeSelection">Back</button>
+              <button id="mode-confirm-btn" class="btn-dialog-confirm" data-action="confirmModeSelection">Confirm &amp; Flash RCP</button>
+            </div>
           </div>
         </div>
       </div>

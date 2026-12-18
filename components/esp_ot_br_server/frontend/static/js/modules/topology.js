@@ -1,5 +1,6 @@
 import { apiRequest } from '../core/api.js';
 import { registerActions, setText } from '../util/dom.js';
+import { intToHexString } from '../util/formatting.js';
 
 /*
 Diesen Bereich würde ich unbedingt separat halten.
@@ -8,12 +9,12 @@ Du verwendest D3.js für die Darstellung der Thread-Netzwerktopologie. Das ist e
 
 Hierhin gehören:
 - Topology_Graph
-- intToHexString()
 - handle_thread_networks_topology_package()
 - draw_thread_topology_graph()
 - ctrl_thread_network_topology()
 - http_server_build_thread_network_topology()
 Auch die D3-Variablen wie svg, force, link und node sollten ausschließlich innerhalb dieses Moduls verwaltet werden.
+Hex-Formatierung wird aus util/formatting.js importiert.
 */
 
 // PUBLIC
@@ -74,15 +75,6 @@ function _handleThreadNetworkTopology(arg) {
   }
 }
 
-function _intToHexString(num, len) {
-  let value = num.toString(16);
-
-  while (value.length < len) {
-    value = '0' + value;
-  }
-  return value;
-}
-
 class Topology_Graph {
   constructor() {
     this.graph_isReady = false;
@@ -128,13 +120,13 @@ function _handleThreadNetworkTopologyPackage(node, diag) {
   const diagPackage = diag['result'];
   for (const diagOfNode of diagPackage) {
     diagOfNode['RouteId'] =
-      '0x' + _intToHexString(diagOfNode['Rloc16'] >> 10, 2);
-    diagOfNode['Rloc16'] = '0x' + _intToHexString(diagOfNode['Rloc16'], 4);
+      '0x' + intToHexString(diagOfNode['Rloc16'] >> 10, 2);
+    diagOfNode['Rloc16'] = '0x' + intToHexString(diagOfNode['Rloc16'], 4);
 
     diagOfNode['LeaderData']['LeaderRouterId'] =
-      '0x' + _intToHexString(diagOfNode['LeaderData']['LeaderRouterId'], 2);
+      '0x' + intToHexString(diagOfNode['LeaderData']['LeaderRouterId'], 2);
     for (const linkNode of diagOfNode['Route']['RouteData']) {
-      linkNode['RouteId'] = '0x' + _intToHexString(linkNode['RouteId'], 2);
+      linkNode['RouteId'] = '0x' + intToHexString(linkNode['RouteId'], 2);
     }
   }
 

@@ -8,6 +8,7 @@ import {
 import { applySectionVisibility, buildSidebar } from '../ui/navigation.js';
 import { frontend_log_show } from '../ui/notifications.js';
 import { registerActions } from '../util/dom.js';
+import { waitForEspRestart } from '../util/connectivity.js';
 import { fetchNewestRcpRelease } from './fw-source.js';
 import { startRcpFlash } from './flash.js';
 
@@ -181,7 +182,7 @@ function _onSelectMode(mode) {
     .getElementById('mode-card-' + mode)
     .classList.add('selection-card--active');
   document.getElementById('mode-confirm-name').innerText = MODES[mode].name;
-  document.getElementById('mode-confirm-bar').style.display = 'block';
+  document.getElementById('mode-confirm-bar').style.display = 'flex';
 }
 
 function _onCancelModeSelection() {
@@ -228,14 +229,15 @@ function _onConfirmModeSelection() {
 }
 
 function _onEspRestartDevice() {
+  waitForEspRestart().then(function () {
+    location.reload();
+  });
+
   apiRequest({
     url: '/device/esp/reboot',
     type: 'POST',
-    complete: function () {
-      setTimeout(function () {
-        location.reload();
-      }, 20000);
-    },
+    global: false,
+    logFailure: false,
   });
 }
 
@@ -243,6 +245,40 @@ function _onEspEraseNvs() {
   apiRequest({
     url: '/device/esp/erasenvs',
     type: 'POST',
+    dataType: 'json',
+    global: false,
+    logFailure: false,
+    success: function (data) {
+      if (!data || data.error !== 0 || data.result !== 'successful') {
+        frontend_log_show('Factory reset', {
+          error: 1,
+          content: data?.message || 'Could not erase the ESP NVS.',
+        });
+        return;
+      }
+
+      frontend_log_show('Factory reset', {
+        error: 0,
+        content:
+          'NVS erased successfully. The ESP is restarting; this page will reload when it is back online.',
+      });
+
+      waitForEspRestart().then(function () {
+        location.reload();
+      });
+      apiRequest({
+        url: '/device/esp/reboot',
+        type: 'POST',
+        global: false,
+        logFailure: false,
+      });
+    },
+    error: function () {
+      frontend_log_show('Factory reset', {
+        error: 1,
+        content: 'Could not reach the ESP to erase its NVS.',
+      });
+    },
   });
 }
 

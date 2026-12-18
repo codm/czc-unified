@@ -20,6 +20,7 @@ import {
 import { frontend_log_show } from '../ui/notifications.js';
 import { registerActions } from '../util/dom.js';
 import { parseTrustedHttpsUrl } from '../util/validation.js';
+import { waitForEspRestart } from '../util/connectivity.js';
 
 import {
   hideFlashModal,
@@ -77,6 +78,7 @@ export function startRcpFlash({ url, mode, firstBoot = false }) {
   const dfd = $.Deferred();
   apiRequest({
     url: FIRMWARE_FLASH_RCP_ENDPOINT,
+    global: false,
     async: true,
     contentType: 'application/json',
     type: 'POST',
@@ -97,10 +99,6 @@ export function startRcpFlash({ url, mode, firstBoot = false }) {
         return;
       }
 
-      frontend_log_show(title, {
-        error: 0,
-        content: (arg && arg.message) || 'RCP firmware flash started.',
-      });
       _hideModalUnlessFlashRunning();
       dfd.resolve(arg);
     },
@@ -140,6 +138,7 @@ export function startEspFlash({ url }) {
   const dfd = $.Deferred();
   apiRequest({
     url: FIRMWARE_FLASH_ESP_ENDPOINT,
+    global: false,
     async: true,
     contentType: 'application/json',
     type: 'POST',
@@ -152,15 +151,16 @@ export function startEspFlash({ url }) {
       if (arg.status === 'flashing' || arg.status === 'started') {
         // ESP OTA still reboots for real once the image is written — poll
         // until the device answers again, then reload to pick it back up.
-        log.error = 0;
-        log.content =
-          (arg.message || 'Flashing firmware...') +
-          ' Reloading once back online...';
-        frontend_log_show(title, log);
         _hideModalUnlessFlashRunning();
         dfd.resolve(arg);
-        _pollUntilOnline(function () {
-          location.reload();
+        waitForEspRestart().then(function () {
+          _showFlashSuccess(
+            title,
+            'ESP firmware flash completed successfully.'
+          );
+          setTimeout(function () {
+            location.reload();
+          }, 5000);
         });
       } else {
         setFlashStatus(FLASH_STATUS.FAILED);
@@ -179,25 +179,6 @@ export function startEspFlash({ url }) {
     },
   });
   return dfd.promise();
-}
-
-function _pollUntilOnline(onReady) {
-  apiRequest({
-    url: location.href,
-    method: 'GET',
-    dataType: 'html',
-    cache: false,
-    timeout: 2000,
-    logFailure: false,
-  })
-    .done(function () {
-      onReady();
-    })
-    .fail(function () {
-      setTimeout(function () {
-        _pollUntilOnline(onReady);
-      }, 2000);
-    });
 }
 
 /**
@@ -251,15 +232,17 @@ export function handleFlashComplete(data) {
     if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
     if (!setFlashFirstBoot(false)) return;
     onFlashComplete(data.target, data.success, data.error);
+    _showFlashSuccess();
     setTimeout(function () {
       location.reload();
-    }, 1500);
+    }, 5000);
     return;
   }
 
   if (data.success) {
     if (!setFlashStatus(FLASH_STATUS.SUCCEEDED)) return;
     onFlashComplete(data.target, data.success, data.error);
+    _showFlashSuccess();
     setTimeout(() => {
       hideFlashModal();
       resetFlashView();
@@ -281,6 +264,17 @@ function _handleFlashTimeout() {
 
 function _hideModalUnlessFlashRunning() {
   if (getFlashStatus() !== FLASH_STATUS.RUNNING) hideFlashModal();
+}
+
+function _showFlashSuccess(
+  title = 'Flash complete',
+  content = 'Firmware flash completed successfully.'
+) {
+  hideFlashModal();
+  frontend_log_show(title, {
+    error: 0,
+    content,
+  });
 }
 
 function _rejectedRequest(reason) {

@@ -1314,6 +1314,40 @@ input:disabled {
 .selection-card h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
 .selection-card p  { margin: 0; font-size: 13px; color: #555; }
 
+#mode-confirm-bar {
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.mode-confirm-selection {
+    margin: 0;
+}
+
+.mode-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#mode-confirm-bar .btn-dialog-confirm,
+#mode-confirm-bar .btn-dialog-cancel {
+    float: none;
+    margin: 0;
+}
+
+@media (max-width: 520px) {
+    #mode-confirm-bar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .mode-confirm-actions {
+        justify-content: flex-end;
+    }
+}
+
 
 /* =============================================================================
    PLACEHOLDER PANEL (empty-state sections like MQTT, Security)

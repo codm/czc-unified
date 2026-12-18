@@ -1,16 +1,16 @@
 import { registerActions } from '../util/dom.js';
 import { openModal, closeModal } from './modal.js';
+import { titleFromUrl } from '../util/formatting.js';
 
 /*
 Log-Fenster, Fehlermeldungen, Erfolgsmeldungen
 
 frontend_log_show()
 frontend_log_close()
-titleFromUrl()
 */
 
 export function initNotifications() {
-  registerActions({ frontend_log_show, frontend_log_close });
+  registerActions({ frontend_log_show, frontend_log_close: _onFrontend_log_close });
 
   $(document).ajaxSuccess(function (event, xhr, settings) {
     const data = xhr.responseJSON;
@@ -56,14 +56,6 @@ export function frontend_log_show(title, arg) {
   openModal('log_window');
 }
 
-function frontend_log_close() {
+function _onFrontend_log_close() {
   closeModal('log_window');
-}
-
-function titleFromUrl(url) {
-  const segment =
-    url.split('?')[0].split('/').filter(Boolean).pop() || 'Response';
-  return segment.replace(/[_-]+/g, ' ').replace(/\b\w/g, function (c) {
-    return c.toUpperCase();
-  });
 }
